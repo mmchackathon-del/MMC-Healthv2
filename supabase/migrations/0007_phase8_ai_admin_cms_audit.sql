@@ -446,7 +446,7 @@ begin
   select count(*) into verified_hospitals from public.healthcare_facilities where is_active = true and verification_status = 'verified';
   select count(*) into total_appointments from public.appointments;
   select count(*) into completed_consultations from public.appointments where status = 'completed';
-  select count(*) into cancelled_appointments from public.appointments where status in ('cancelled_patient', 'cancelled_doctor', 'rejected');
+  select count(*) into cancelled_appointments from public.appointments where status in ('cancelled', 'rejected');
   select count(*) into active_reminders from public.medication_schedules where is_active = true;
   select count(*) into open_support from public.contact_inquiries where status in ('open', 'in_progress');
   select count(*) into total_support from public.contact_inquiries;

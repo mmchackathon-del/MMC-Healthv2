@@ -1,8 +1,8 @@
 import type {
   DoctorApplicationDocumentType,
   DoctorApplicationStatus,
-} from '../types/database';
-import { sanitizePlainText, sanitizeSingleLine } from './validation';
+} from '../types/database.ts';
+import { sanitizePlainText, sanitizeSingleLine } from './validation.ts';
 
 export const DOCTOR_APPLICATION_STATUSES: readonly DoctorApplicationStatus[] = [
   'pending',

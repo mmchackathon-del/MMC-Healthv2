@@ -1,23 +1,31 @@
-import { useEffect, useState } from 'react';
-import { Activity, Lock } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Activity, Lock, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { fetchAdminPlatformAnalytics } from '../../lib/adminService';
 import type { PlatformAnalyticsData } from '../../types/database';
 
 export function AdminAnalyticsPanel() {
-  const { p8 } = useApp();
+  const { language, p8 } = useApp();
+  const ne = language === 'ne';
   const [data, setData] = useState<PlatformAnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    void fetchAdminPlatformAnalytics().then((res) => {
-      if (res.ok && res.data) {
-        setData(res.data);
-      } else if (res.error) {
-        setErrorMsg(res.error);
-      }
-    });
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const res = await fetchAdminPlatformAnalytics();
+    if (res.ok && res.data) {
+      setData(res.data);
+    } else if (res.error) {
+      setErrorMsg(res.error);
+    }
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
 
   const cards = [
     { label: p8.admin.analyticsTab.cards.users, value: data?.total_users },
@@ -44,8 +52,23 @@ export function AdminAnalyticsPanel() {
       </div>
 
       {errorMsg ? (
-        <div className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-xs text-ink-secondary">
-          Analytics RPC unavailable until Phase 8 database migration is applied: {errorMsg}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-xs text-ink-secondary"
+        >
+          <span>
+            {ne
+              ? `प्लेटफर्म विश्लेषण लोड गर्न सकिएन (यदि हालै अपडेट गरिएको छ भने 0012 माइग्रेसन चलाउनुहोस्): ${errorMsg}`
+              : `Analytics RPC error (run migration 0012_fix_analytics_and_doctor_app_permissions.sql if unapplied): ${errorMsg}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadAnalytics()}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{ne ? 'फेरि प्रयास' : 'Retry'}</span>
+          </button>
         </div>
       ) : null}
 
@@ -53,9 +76,13 @@ export function AdminAnalyticsPanel() {
         {cards.map((card) => (
           <div key={card.label} className="rounded-xl border border-border bg-surface p-5">
             <p className="text-xs font-medium text-ink-muted">{card.label}</p>
-            <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
-              {card.value !== undefined ? card.value : '—'}
-            </p>
+            {loading && card.value === undefined ? (
+              <div className="mt-3 h-7 w-16 animate-pulse rounded bg-surface-subtle" />
+            ) : (
+              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
+                {card.value !== undefined ? card.value : '—'}
+              </p>
+            )}
           </div>
         ))}
       </div>

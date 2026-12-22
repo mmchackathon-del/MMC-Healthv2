@@ -53,8 +53,14 @@ export function AdminVerificationHistoryPanel() {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-xl border border-emergency/35 bg-emergency-soft p-4 text-sm text-emergency">
-          {error}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emergency/35 bg-emergency-soft p-4 text-sm text-emergency"
+        >
+          <span>{error}</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
+            {ne ? 'फेरि प्रयास गर्नुहोस्' : 'Retry'}
+          </Button>
         </div>
       ) : loading ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-sm text-ink-muted">

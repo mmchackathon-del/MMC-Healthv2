@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileText,
   Info,
+  RefreshCw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
@@ -219,8 +220,15 @@ export function AdminDoctorApplicationsPanel({
       </div>
 
       {loadError ? (
-        <div role="alert" className="rounded-xl border border-emergency/35 bg-emergency-soft p-4 text-sm text-emergency">
-          {loadError}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emergency/35 bg-emergency-soft p-4 text-sm text-emergency"
+        >
+          <span>{loadError}</span>
+          <Button variant="secondary" size="sm" onClick={() => void loadQueue()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{ne ? 'पुनः प्रयास गर्नुहोस्' : 'Retry'}</span>
+          </Button>
         </div>
       ) : loading ? (
         <div className="rounded-xl border border-border bg-surface p-6 text-sm text-ink-muted">

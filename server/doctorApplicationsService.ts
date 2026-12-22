@@ -25,6 +25,34 @@ function readQueryParam(req: NodeHttpRequest, key: string): string | null {
   }
 }
 
+function formatDbError(
+  err: { code?: string | null; message?: string | null } | null | undefined,
+  fallback: string
+): { status: number; message: string } {
+  const code = (err?.code ?? '').toUpperCase();
+  const msg = (err?.message ?? '').toLowerCase();
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table')
+  ) {
+    return {
+      status: 503,
+      message:
+        'Doctor application tables are not installed yet. Run supabase/migrations/0010_doctor_applications_workflow.sql in your Supabase SQL Editor.',
+    };
+  }
+  if (code === '42501' || msg.includes('permission denied')) {
+    return {
+      status: 403,
+      message:
+        'Database permission denied for doctor application tables. Ensure migrations 0010 and 0011 are applied and your account has the admin role.',
+    };
+  }
+  return { status: 500, message: err?.message ? `${fallback}: ${err.message}` : fallback };
+}
+
 export async function handleAdminDoctorApplicationsRequest(
   req: NodeHttpRequest,
   res: NodeHttpResponse
@@ -63,7 +91,8 @@ export async function handleAdminDoctorApplicationsRequest(
           .range(from, to);
 
         if (error) {
-          sendJson(res, 500, { error: 'Unable to load verification history.' }, 'no-store');
+          const mapped = formatDbError(error, 'Unable to load verification history');
+          sendJson(res, mapped.status, { error: mapped.message }, 'no-store');
           return;
         }
 
@@ -135,7 +164,13 @@ export async function handleAdminDoctorApplicationsRequest(
             .order('created_at', { ascending: false }),
         ]);
 
-        if (appRes.error || !appRes.data) {
+        if (appRes.error) {
+          const mapped = formatDbError(appRes.error, 'Unable to load doctor application');
+          sendJson(res, mapped.status, { error: mapped.message }, 'no-store');
+          return;
+        }
+
+        if (!appRes.data) {
           sendJson(res, 404, { error: 'Doctor application not found.' }, 'no-store');
           return;
         }
@@ -197,7 +232,8 @@ export async function handleAdminDoctorApplicationsRequest(
 
       const { data, count, error } = await query;
       if (error) {
-        sendJson(res, 500, { error: 'Unable to load doctor applications.' }, 'no-store');
+        const mapped = formatDbError(error, 'Unable to load doctor applications');
+        sendJson(res, mapped.status, { error: mapped.message }, 'no-store');
         return;
       }
 
@@ -208,8 +244,18 @@ export async function handleAdminDoctorApplicationsRequest(
         'no-store'
       );
       return;
-    } catch {
-      sendJson(res, 500, { error: 'Unable to process doctor applications request.' }, 'no-store');
+    } catch (err) {
+      sendJson(
+        res,
+        500,
+        {
+          error:
+            err instanceof Error
+              ? `Unable to process doctor applications request: ${err.message}`
+              : 'Unable to process doctor applications request.',
+        },
+        'no-store'
+      );
       return;
     }
   }

@@ -142,7 +142,7 @@ All admin endpoints return `401`/`403` with `Cache-Control: no-store` when unaut
 │   └── App.tsx
 ├── supabase/
 │   ├── assign_first_admin.sql    # Manual script to promote the first admin (outside migrations)
-│   └── migrations/               # Ordered SQL migrations (0001 through 0010)
+│   └── migrations/               # Ordered SQL migrations (0001 through 0012)
 ├── .env.example                  # Environment variable template (no secrets)
 ├── CONFIGURATION_GUIDE.md        # Additional setup guidance
 ├── IMPLEMENTATION_STATUS.md      # Phase-by-phase implementation notes
@@ -189,6 +189,8 @@ Run the migrations in `supabase/migrations/` **in order** inside the Supabase SQ
 8. `0008_fix_hospital_directory_grants.sql` — Table grants for public `healthcare_facilities` directory
 9. `0009_google_oauth_profile_metadata.sql` — Google OAuth profile metadata sync (safe default `patient` role)
 10. `0010_doctor_applications_workflow.sql` — Doctor applications queue, private `doctor-application-documents` Storage bucket, RLS policies, append-only history, and atomic `review_doctor_application` RPC
+11. `0011_fix_phase2_auth_table_grants.sql` — Idempotent grants on `profiles` and `user_roles` to resolve Google OAuth / login permission-denied errors
+12. `0012_fix_analytics_and_doctor_app_permissions.sql` — Fixes `appointment_status` enum values in `admin_get_platform_analytics()` and ensures admin/doctor application table grants
 
 ### Assigning the First Administrator
 Never auto-promote users via frontend code or OAuth login. After signing up with your admin account:

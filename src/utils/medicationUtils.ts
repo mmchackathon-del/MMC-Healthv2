@@ -10,9 +10,9 @@ import type {
   PrescriptionItemRecord,
   PrescriptionRecord,
   RefillStatus,
-} from '../types/database';
-import { kathmanduLocalToIso, parseTimeToMinutes } from './kathmanduTime';
-import { sanitizePlainText } from './validation';
+} from '../types/database.ts';
+import { kathmanduLocalToIso, parseTimeToMinutes } from './kathmanduTime.ts';
+import { sanitizePlainText } from './validation.ts';
 
 export const ALLOWED_MEDICAL_MIME_TYPES = [
   'application/pdf',
