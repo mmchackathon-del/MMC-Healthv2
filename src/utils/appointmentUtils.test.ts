@@ -11,12 +11,14 @@ import {
   parseTimeToMinutes,
 } from './kathmanduTime';
 import {
+  attachDoctorDistances,
   canTransitionAppointmentStatus,
   filterDoctors,
   getDoctorFacetOptions,
   isVerifiedBookableDoctor,
   MAX_CREDENTIAL_BYTES,
   slugifyDoctorName,
+  sortDoctors,
   validateAvailabilityInput,
   validateSupportingFile,
 } from './appointmentUtils';
@@ -267,3 +269,25 @@ test('slugifyDoctorName, validateAvailabilityInput, and validateSupportingFile r
   assert.equal(validateSupportingFile({ name: 'big.pdf', type: 'application/pdf', size: MAX_CREDENTIAL_BYTES + 1 }, MAX_CREDENTIAL_BYTES).valid, false);
   assert.equal(validateSupportingFile({ name: 'empty.pdf', type: 'application/pdf', size: 0 }, MAX_CREDENTIAL_BYTES).valid, false);
 });
+
+test('attachDoctorDistances and sortDoctors rank verified doctors by linked facility coordinates', () => {
+  const docs = [
+    makeDoctor({ user_id: 'doc-pkr', full_name: 'Dr. Pokhara', hospital_facility_id: 'fac-pkr', hospital_affiliation: 'Gandaki Clinic' }),
+    makeDoctor({ user_id: 'doc-ktm', full_name: 'Dr. Kathmandu', hospital_facility_id: null, hospital_affiliation: 'Patan Care Hospital' }),
+    makeDoctor({ user_id: 'doc-none', full_name: 'Dr. Unlinked', hospital_facility_id: null, hospital_affiliation: 'Unknown Clinic' }),
+  ];
+  const facilities = [
+    { id: 'fac-pkr', name: 'Gandaki Clinic', latitude: 28.2096, longitude: 83.9856, is_active: true },
+    { id: 'fac-ktm', name: 'Patan Care Hospital', latitude: 27.671, longitude: 85.324, is_active: true },
+  ];
+
+  const withDist = attachDoctorDistances(docs, facilities, { lat: 27.7172, lng: 85.324 });
+  const sorted = sortDoctors(withDist, 'distance');
+  assert.deepEqual(sorted.map((d) => d.user_id), ['doc-ktm', 'doc-pkr', 'doc-none']);
+  assert.ok((sorted[0].distanceKm ?? 99) < 10);
+  assert.equal(sorted[2].distanceKm, null);
+
+  const within15 = filterDoctors(sorted, { maxDistanceKm: 15 });
+  assert.deepEqual(within15.map((d) => d.user_id), ['doc-ktm']);
+});
+

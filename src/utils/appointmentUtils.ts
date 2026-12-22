@@ -4,7 +4,9 @@ import type {
   ConsultationMethod,
   DoctorProfileRecord,
   DoctorVerificationStatus,
+  HealthcareFacilityWithDetails,
 } from '../types/database';
+import { calculateDistanceKm, isValidCoordinate, type GeoCoordinates } from './geo';
 import { sanitizeSingleLine } from './validation';
 import { parseTimeToMinutes } from './kathmanduTime';
 
@@ -56,6 +58,12 @@ export function isVerifiedBookableDoctor(
   return doctor?.verification_status === 'verified';
 }
 
+export type DoctorSortOption = 'name_asc' | 'distance';
+
+export type DoctorWithDistance = DoctorProfileRecord & {
+  distanceKm?: number | null;
+};
+
 export interface DoctorFilterCriteria {
   query?: string;
   specialization?: string;
@@ -63,12 +71,74 @@ export interface DoctorFilterCriteria {
   location?: string;
   method?: '' | ConsultationMethod;
   availableOnly?: boolean;
+  maxDistanceKm?: number | null;
 }
 
-export function filterDoctors(
+/**
+ * Attaches straight-line browser distance ONLY using real verified coordinates from
+ * the facility linked via `hospital_facility_id` (or exact active facility name match).
+ * Never invents coordinates and never persists `origin`.
+ */
+export function attachDoctorDistances(
   doctors: readonly DoctorProfileRecord[],
+  facilities: readonly Pick<HealthcareFacilityWithDetails, 'id' | 'name' | 'latitude' | 'longitude' | 'is_active'>[],
+  origin: GeoCoordinates | null
+): DoctorWithDistance[] {
+  if (!origin || !isValidCoordinate(origin.lat, origin.lng)) {
+    return doctors.map((d) => ({ ...d, distanceKm: null }));
+  }
+
+  const byId = new Map<string, { lat: number; lng: number }>();
+  const byName = new Map<string, { lat: number; lng: number }>();
+
+  for (const fac of facilities) {
+    if (!fac.is_active) continue;
+    if (!isValidCoordinate(fac.latitude, fac.longitude)) continue;
+    const coords = { lat: fac.latitude as number, lng: fac.longitude as number };
+    byId.set(fac.id, coords);
+    const key = fac.name.trim().toLowerCase();
+    if (key && !byName.has(key)) {
+      byName.set(key, coords);
+    }
+  }
+
+  return doctors.map((doc) => {
+    let target: { lat: number; lng: number } | undefined;
+    if (doc.hospital_facility_id) {
+      target = byId.get(doc.hospital_facility_id);
+    }
+    if (!target && doc.hospital_affiliation) {
+      target = byName.get(doc.hospital_affiliation.trim().toLowerCase());
+    }
+    return {
+      ...doc,
+      distanceKm: target ? calculateDistanceKm(origin, target) : null,
+    };
+  });
+}
+
+export function sortDoctors<T extends DoctorWithDistance>(
+  doctors: readonly T[],
+  sortBy: DoctorSortOption
+): T[] {
+  const copy = [...doctors];
+  if (sortBy === 'distance') {
+    return copy.sort((a, b) => {
+      const aHas = typeof a.distanceKm === 'number' && Number.isFinite(a.distanceKm);
+      const bHas = typeof b.distanceKm === 'number' && Number.isFinite(b.distanceKm);
+      if (aHas && bHas) return (a.distanceKm as number) - (b.distanceKm as number);
+      if (aHas) return -1;
+      if (bHas) return 1;
+      return a.full_name.localeCompare(b.full_name);
+    });
+  }
+  return copy.sort((a, b) => a.full_name.localeCompare(b.full_name));
+}
+
+export function filterDoctors<T extends DoctorWithDistance>(
+  doctors: readonly T[],
   criteria: DoctorFilterCriteria
-): DoctorProfileRecord[] {
+): T[] {
   const q = (criteria.query ?? '').trim().toLowerCase();
   const spec = (criteria.specialization ?? '').trim().toLowerCase();
   const hosp = (criteria.hospital ?? '').trim().toLowerCase();
@@ -76,6 +146,19 @@ export function filterDoctors(
 
   return doctors.filter((doc) => {
     if (doc.verification_status !== 'verified') return false;
+
+    if (
+      typeof criteria.maxDistanceKm === 'number' &&
+      Number.isFinite(criteria.maxDistanceKm) &&
+      criteria.maxDistanceKm > 0
+    ) {
+      if (typeof doc.distanceKm !== 'number' || !Number.isFinite(doc.distanceKm)) {
+        return false;
+      }
+      if (doc.distanceKm > criteria.maxDistanceKm) {
+        return false;
+      }
+    }
 
     if (spec && (doc.specialization ?? '').toLowerCase() !== spec) return false;
     if (hosp && !(doc.hospital_affiliation ?? '').toLowerCase().includes(hosp)) return false;

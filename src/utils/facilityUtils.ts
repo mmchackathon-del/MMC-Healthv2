@@ -7,6 +7,8 @@ import { calculateDistanceKm, isValidCoordinate, type GeoCoordinates } from './g
 
 export type FacilitySortOption = 'name_asc' | 'name_desc' | 'distance' | 'recently_verified';
 
+export const MAX_DISTANCE_OPTIONS_KM = [5, 10, 25, 50, 100] as const;
+
 export interface FacilityFilterCriteria {
   query?: string;
   countryCode?: string;
@@ -19,6 +21,32 @@ export interface FacilityFilterCriteria {
   emergencyVerifiedOnly?: boolean;
   verifiedOnly?: boolean;
   includeInactive?: boolean;
+  maxDistanceKm?: number | null;
+}
+
+const NEARBY_INTENT_RE =
+  /^(near\s*me|nearby|nearby\s+locations?|nearby\s+hospitals?|nearby\s+clinics?|nearby\s+doctors?|closest(\s+to\s+me)?|nearest(\s+to\s+me)?|नजिकै?|नजिकका\s+(अस्पताल|डाक्टर|स्थानहरू?))$/i;
+
+/**
+ * Returns true when the user typed a generic proximity phrase (e.g. "nearby",
+ * "near me", "nearby locations") rather than a hospital or city name.
+ */
+export function isNearbySearchIntent(rawQuery: string | null | undefined): boolean {
+  if (!rawQuery) return false;
+  const normalized = rawQuery.trim().replace(/\s+/g, ' ');
+  return normalized.length > 0 && NEARBY_INTENT_RE.test(normalized);
+}
+
+export function countFacilitiesWithDistance(
+  facilities: readonly HealthcareFacilityWithDetails[]
+): number {
+  let count = 0;
+  for (const f of facilities) {
+    if (typeof f.distanceKm === 'number' && Number.isFinite(f.distanceKm)) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 export const SUPPORTED_COUNTRIES: readonly CountryRegistryConfig[] = [
@@ -316,6 +344,19 @@ export function filterFacilities(
     if (facilityType && f.facility_type.toLowerCase() !== facilityType) return false;
     if (criteria.emergencyVerifiedOnly && !f.emergency_services_verified) return false;
     if (criteria.verifiedOnly && f.verification_status !== 'verified') return false;
+
+    if (
+      typeof criteria.maxDistanceKm === 'number' &&
+      Number.isFinite(criteria.maxDistanceKm) &&
+      criteria.maxDistanceKm > 0
+    ) {
+      if (typeof f.distanceKm !== 'number' || !Number.isFinite(f.distanceKm)) {
+        return false;
+      }
+      if (f.distanceKm > criteria.maxDistanceKm) {
+        return false;
+      }
+    }
 
     if (service) {
       const hasService = f.services.some((s) => s.service_name.toLowerCase() === service);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AdvancedMarker,
   APIProvider,
@@ -6,6 +6,7 @@ import {
   Map as GoogleMap,
   Pin,
   useAdvancedMarkerRef,
+  useMap,
 } from '@vis.gl/react-google-maps';
 import { ExternalLink, MapPin, PhoneCall, ShieldAlert } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -112,6 +113,23 @@ function FacilityAdvancedMarker({
   );
 }
 
+function MapViewportSync({ userLocation }: { userLocation: GeoCoordinates | null }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!map || !userLocation || !isValidCoordinate(userLocation.lat, userLocation.lng)) {
+      return;
+    }
+    map.panTo(userLocation);
+    const currentZoom = map.getZoom();
+    if (typeof currentZoom === 'number' && currentZoom < 11) {
+      map.setZoom(12);
+    }
+  }, [map, userLocation]);
+
+  return null;
+}
+
 export function HospitalMap({
   facilities,
   userLocation = null,
@@ -174,6 +192,7 @@ export function HospitalMap({
             internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
             className="h-full w-full"
           >
+            <MapViewportSync userLocation={userLocation} />
             {userLocation && isValidCoordinate(userLocation.lat, userLocation.lng) ? (
               <AdvancedMarker position={userLocation} title="Your temporary location">
                 <Pin background="#0f766e" borderColor="#ffffff" glyphColor="#ffffff" scale={0.95} />

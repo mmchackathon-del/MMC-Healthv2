@@ -9,9 +9,11 @@ import {
 } from './geo';
 import {
   attachDistances,
+  countFacilitiesWithDistance,
   filterFacilities,
   getEmergencyContactsForCountry,
   getUniqueFacetOptions,
+  isNearbySearchIntent,
   paginateItems,
   sanitizeExternalUrl,
   sanitizePhoneHref,
@@ -282,3 +284,40 @@ test('CSV import parser handles RFC-4180 quotes, validation errors, and duplicat
   assert.equal(kinds.filter((k) => k === 'duplicate_in_file').length, 2);
   assert.equal(kinds.filter((k) => k === 'duplicate_existing').length, 2);
 });
+
+test('maxDistanceKm radius filtering, coordinate count, and nearby intent detection work accurately', () => {
+  const ktm = makeSyntheticFixture({
+    id: 'ktm',
+    name: 'Kathmandu Hospital',
+    latitude: 27.735,
+    longitude: 85.331,
+  });
+  const pokhara = makeSyntheticFixture({
+    id: 'pkr',
+    name: 'Pokhara Hospital',
+    latitude: 28.2096,
+    longitude: 83.9856,
+  });
+  const noCoords = makeSyntheticFixture({
+    id: 'none',
+    name: 'No Coords Clinic',
+    latitude: null,
+    longitude: null,
+  });
+
+  const withDist = attachDistances([pokhara, noCoords, ktm], { lat: 27.7172, lng: 85.324 });
+  assert.equal(countFacilitiesWithDistance(withDist), 2);
+
+  // Within 10km only keeps Kathmandu Hospital (Pokhara is ~143km away, noCoords has null distance)
+  const within10 = filterFacilities(withDist, { maxDistanceKm: 10 });
+  assert.deepEqual(within10.map((x) => x.id), ['ktm']);
+
+  // Nearby search intent recognizes generic proximity queries without matching regular place names
+  assert.equal(isNearbySearchIntent('nearby'), true);
+  assert.equal(isNearbySearchIntent('near me'), true);
+  assert.equal(isNearbySearchIntent('Nearby Locations'), true);
+  assert.equal(isNearbySearchIntent('नजिकका अस्पताल'), true);
+  assert.equal(isNearbySearchIntent('Patan Hospital'), false);
+  assert.equal(isNearbySearchIntent('Kathmandu'), false);
+});
+

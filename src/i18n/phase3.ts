@@ -31,7 +31,17 @@ export interface Phase3Copy {
     listView: string;
     mapView: string;
     useMyLocation: string;
+    locatingLocation: string;
+    refreshLocation: string;
     clearLocation: string;
+    radiusLabel: string;
+    allDistancesOption: string;
+    distanceAwaySuffix: string;
+    distanceUnavailableNote: string;
+    coordsReadoutPrefix: string;
+    coordsMappedSummary: string;
+    nearbySearchPrompt: string;
+    nearbySearchActiveHint: string;
     locationExplainTitle: string;
     locationExplainBody: string;
     locationAllowButton: string;
@@ -192,7 +202,19 @@ export const PHASE3_EN: Phase3Copy = {
     listView: 'List View',
     mapView: 'Map View',
     useMyLocation: 'Find Nearby Hospitals',
+    locatingLocation: 'Detecting location...',
+    refreshLocation: 'Refresh location',
     clearLocation: 'Clear location',
+    radiusLabel: 'Distance radius',
+    allDistancesOption: 'All distances',
+    distanceAwaySuffix: 'away',
+    distanceUnavailableNote: 'Distance unavailable (no verified coordinates)',
+    coordsReadoutPrefix: 'Approx. temporary coordinates:',
+    coordsMappedSummary: 'with coordinates',
+    nearbySearchPrompt:
+      'To sort nearby locations nearest first, allow temporary browser location access (never saved).',
+    nearbySearchActiveHint:
+      'Showing all locations sorted nearest first from your temporary browser location.',
     locationExplainTitle: 'Allow browser location access?',
     locationExplainBody:
       'Your location is used temporarily inside your browser only to calculate estimated straight-line distances to facilities with verified coordinates. SwasthyaSetu never stores your location history or shares it publicly.',
@@ -367,7 +389,19 @@ export const PHASE3_NE: Phase3Copy = {
     listView: 'सूची दृश्य',
     mapView: 'नक्सा दृश्य',
     useMyLocation: 'नजिकका अस्पताल खोज्नुहोस्',
+    locatingLocation: 'स्थान पत्ता लगाउँदै...',
+    refreshLocation: 'स्थान ताजा पार्नुहोस्',
     clearLocation: 'स्थान हटाउनुहोस्',
+    radiusLabel: 'दूरी दायरा',
+    allDistancesOption: 'सबै दूरी',
+    distanceAwaySuffix: 'टाढा',
+    distanceUnavailableNote: 'दूरी उपलब्ध छैन (प्रमाणित निर्देशांक छैन)',
+    coordsReadoutPrefix: 'अनुमानित अस्थायी निर्देशांक:',
+    coordsMappedSummary: 'मा निर्देशांक उपलब्ध',
+    nearbySearchPrompt:
+      'नजिकका स्थानहरू नजिकको क्रममा देखाउन अस्थायी ब्राउजर स्थान अनुमति दिनुहोस् (सुरक्षित हुँदैन)।',
+    nearbySearchActiveHint:
+      'तपाईंको अस्थायी ब्राउजर स्थानबाट सबै मिल्दा स्थानहरू नजिकको क्रममा देखाइँदैछ।',
     locationExplainTitle: 'ब्राउजर स्थान अनुमति दिने?',
     locationExplainBody:
       'तपाईंको स्थान अनुमानित दूरी निकाल्न मात्र अस्थायी रूपमा ब्राउजरमा प्रयोग हुन्छ। स्वास्थ्य सेतु ले स्थान इतिहास राख्दैन वा सार्वजनिक गर्दैन।',

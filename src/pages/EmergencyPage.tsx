@@ -194,7 +194,7 @@ export function EmergencyPage() {
                     <PhoneCall className="h-5 w-5" aria-hidden="true" />
                     <span>{t.common.callNow} {primaryAmbulance.phone_number}</span>
                   </a>
-                  <AppLink to="/hospitals" variant="outline" size="md">
+                  <AppLink to="/hospitals?nearby=1" variant="outline" size="md">
                     <Building2 className="h-4 w-4" aria-hidden="true" />
                     <span>{p3.emergency.nearbyHospitalsCta}</span>
                   </AppLink>
@@ -322,7 +322,7 @@ export function EmergencyPage() {
             <AppLink to="/profile" variant="outline" size="sm">
               {t.nav.signIn} / Profile
             </AppLink>
-            <AppLink to="/hospitals" variant="outline" size="sm">
+            <AppLink to="/hospitals?nearby=1" variant="outline" size="sm">
               {p3.emergency.nearbyHospitalsCta}
             </AppLink>
           </div>

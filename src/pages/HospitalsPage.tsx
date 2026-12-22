@@ -5,10 +5,12 @@ import {
   CheckCircle2,
   ExternalLink,
   List,
+  Loader2,
   LocateFixed,
   Map as MapIcon,
   MapPin,
   PhoneCall,
+  RefreshCw,
   Search,
   ShieldCheck,
   X,
@@ -23,8 +25,11 @@ import type {
 } from '../types/database';
 import {
   attachDistances,
+  countFacilitiesWithDistance,
   filterFacilities,
   getUniqueFacetOptions,
+  isNearbySearchIntent,
+  MAX_DISTANCE_OPTIONS_KM,
   paginateItems,
   sanitizeExternalUrl,
   sanitizePhoneHref,
@@ -77,13 +82,24 @@ export function HospitalsPage() {
   const [emergencyVerifiedOnly, setEmergencyVerifiedOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<FacilitySortOption>('name_asc');
+  const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null);
   const [page, setPage] = useState(1);
 
   // Ephemeral browser geolocation (never saved to DB or localStorage)
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locatingLocation, setLocatingLocation] = useState(false);
   const [userLocation, setUserLocation] = useState<GeoCoordinates | null>(null);
   const [locationError, setLocationError] = useState('');
   const [selectedMapId, setSelectedMapId] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('nearby') === '1') {
+        setLocationModalOpen(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +136,9 @@ export function HospitalsPage() {
     () => attachDistances(facilities, userLocation),
     [facilities, userLocation]
   );
+  const nearbyIntent = useMemo(() => isNearbySearchIntent(query), [query]);
+  const effectiveSortBy: FacilitySortOption =
+    nearbyIntent && userLocation ? 'distance' : sortBy;
 
   const facets = useMemo(() => {
     const inCountry = withDistances.filter((f) => f.country_code.toUpperCase() === countryCode);
@@ -128,7 +147,7 @@ export function HospitalsPage() {
 
   const filteredSorted = useMemo(() => {
     const filtered = filterFacilities(withDistances, {
-      query,
+      query: nearbyIntent ? '' : query,
       countryCode,
       province,
       district,
@@ -138,10 +157,12 @@ export function HospitalsPage() {
       specialization,
       emergencyVerifiedOnly,
       verifiedOnly,
+      maxDistanceKm: userLocation ? maxDistanceKm : null,
     });
-    return sortFacilities(filtered, sortBy);
+    return sortFacilities(filtered, effectiveSortBy);
   }, [
     withDistances,
+    nearbyIntent,
     query,
     countryCode,
     province,
@@ -152,8 +173,15 @@ export function HospitalsPage() {
     specialization,
     emergencyVerifiedOnly,
     verifiedOnly,
-    sortBy,
+    userLocation,
+    maxDistanceKm,
+    effectiveSortBy,
   ]);
+
+  const withCoordsCount = useMemo(
+    () => (userLocation ? countFacilitiesWithDistance(filteredSorted) : 0),
+    [userLocation, filteredSorted]
+  );
 
   const paginated = useMemo(
     () => paginateItems(filteredSorted, page, PAGE_SIZE),
@@ -175,7 +203,16 @@ export function HospitalsPage() {
   }, [dataSources, language, p3.directory.notSyncedYet]);
 
   const hasActiveFilters = Boolean(
-    query || province || district || municipality || facilityType || service || specialization || emergencyVerifiedOnly || verifiedOnly
+    query ||
+      province ||
+      district ||
+      municipality ||
+      facilityType ||
+      service ||
+      specialization ||
+      emergencyVerifiedOnly ||
+      verifiedOnly ||
+      maxDistanceKm
   );
 
   const resetFilters = () => {
@@ -188,6 +225,15 @@ export function HospitalsPage() {
     setSpecialization('');
     setEmergencyVerifiedOnly(false);
     setVerifiedOnly(false);
+    setMaxDistanceKm(null);
+    setPage(1);
+  };
+
+  const handleClearLocation = () => {
+    setUserLocation(null);
+    setMaxDistanceKm(null);
+    setLocationError('');
+    if (sortBy === 'distance') setSortBy('name_asc');
     setPage(1);
   };
 
@@ -198,6 +244,7 @@ export function HospitalsPage() {
       setLocationError(p3.directory.locationUnsupportedError);
       return;
     }
+    setLocatingLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserLocation({
@@ -206,8 +253,10 @@ export function HospitalsPage() {
         });
         setSortBy('distance');
         setPage(1);
+        setLocatingLocation(false);
       },
       () => {
+        setLocatingLocation(false);
         setLocationError(p3.directory.locationDeniedError);
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
@@ -231,10 +280,7 @@ export function HospitalsPage() {
               type="button"
               variant="outline"
               size="md"
-              onClick={() => {
-                setUserLocation(null);
-                if (sortBy === 'distance') setSortBy('name_asc');
-              }}
+              onClick={handleClearLocation}
             >
               <X className="h-4 w-4" aria-hidden="true" />
               <span>{p3.directory.clearLocation}</span>
@@ -244,10 +290,15 @@ export function HospitalsPage() {
               type="button"
               variant="primary"
               size="md"
+              disabled={locatingLocation}
               onClick={() => setLocationModalOpen(true)}
             >
-              <LocateFixed className="h-4 w-4" aria-hidden="true" />
-              <span>{p3.directory.useMyLocation}</span>
+              {locatingLocation ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{locatingLocation ? p3.directory.locatingLocation : p3.directory.useMyLocation}</span>
             </Button>
           )}
           <AppLink to="/emergency" variant="emergency" size="md">
@@ -297,13 +348,95 @@ export function HospitalsPage() {
         </div>
       ) : null}
 
+      {locatingLocation ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-ink"
+        >
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" aria-hidden="true" />
+          <span>{p3.directory.locatingLocation}</span>
+        </div>
+      ) : null}
+
       {userLocation ? (
         <div
           role="status"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-teal/35 bg-teal-soft px-4 py-3 text-sm text-ink"
+          aria-live="polite"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-teal/35 bg-teal-soft px-4 py-3.5 text-sm text-ink lg:flex-row lg:items-center lg:justify-between"
         >
-          <LocateFixed className="h-4 w-4 shrink-0 text-teal" aria-hidden="true" />
-          <span>{p3.directory.locationActiveLabel}</span>
+          <div className="flex items-start gap-2.5">
+            <LocateFixed className="mt-0.5 h-4 w-4 shrink-0 text-teal" aria-hidden="true" />
+            <div>
+              <p className="font-medium text-ink">{p3.directory.locationActiveLabel}</p>
+              <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                {p3.directory.coordsReadoutPrefix} {userLocation.lat.toFixed(4)}, {userLocation.lng.toFixed(4)}
+                {' · '}
+                {withCoordsCount} / {filteredSorted.length} {p3.directory.coordsMappedSummary}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="nearby-radius-banner" className="text-xs font-medium text-ink-secondary">
+              {p3.directory.radiusLabel}:
+            </label>
+            <select
+              id="nearby-radius-banner"
+              value={maxDistanceKm ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setMaxDistanceKm(raw ? Number(raw) : null);
+                setPage(1);
+              }}
+              className="min-h-9 rounded-lg border border-border-strong bg-canvas px-2.5 text-xs font-medium text-ink"
+            >
+              <option value="">{p3.directory.allDistancesOption}</option>
+              {MAX_DISTANCE_OPTIONS_KM.map((km) => (
+                <option key={km} value={km}>
+                  {language === 'ne' ? `${km} कि.मि. भित्र` : `Within ${km} km`}
+                </option>
+              ))}
+            </select>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={locatingLocation}
+              onClick={handleRequestLocation}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${locatingLocation ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{p3.directory.refreshLocation}</span>
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={handleClearLocation}>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{p3.directory.clearLocation}</span>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {nearbyIntent ? (
+        <div
+          role="status"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-ink"
+        >
+          <span>
+            {userLocation ? p3.directory.nearbySearchActiveHint : p3.directory.nearbySearchPrompt}
+          </span>
+          {!userLocation ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={locatingLocation}
+              onClick={() => setLocationModalOpen(true)}
+            >
+              <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{p3.directory.useMyLocation}</span>
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -377,18 +510,21 @@ export function HospitalsPage() {
             </label>
             <select
               id="hospital-sort"
-              value={sortBy}
+              value={effectiveSortBy}
               onChange={(e) => {
-                setSortBy(e.target.value as FacilitySortOption);
+                const next = e.target.value as FacilitySortOption;
+                if (next === 'distance' && !userLocation) {
+                  setLocationModalOpen(true);
+                  return;
+                }
+                setSortBy(next);
                 setPage(1);
               }}
               className="mt-1.5 min-h-11 w-full rounded-lg border border-border-strong bg-canvas px-3 text-sm text-ink"
             >
               <option value="name_asc">{p3.directory.sortNameAsc}</option>
               <option value="name_desc">{p3.directory.sortNameDesc}</option>
-              <option value="distance" disabled={!userLocation}>
-                {p3.directory.sortDistance}
-              </option>
+              <option value="distance">{p3.directory.sortDistance}</option>
               <option value="recently_verified">{p3.directory.sortRecentlyVerified}</option>
             </select>
           </div>
@@ -591,7 +727,11 @@ export function HospitalsPage() {
 
                       {typeof facility.distanceKm === 'number' ? (
                         <p className="mt-1.5 text-xs font-semibold text-teal tabular-nums">
-                          {formatDistanceKm(facility.distanceKm)}
+                          ~ {formatDistanceKm(facility.distanceKm)} {p3.directory.distanceAwaySuffix}
+                        </p>
+                      ) : userLocation ? (
+                        <p className="mt-1.5 text-xs text-ink-muted">
+                          {p3.directory.distanceUnavailableNote}
                         </p>
                       ) : null}
 
