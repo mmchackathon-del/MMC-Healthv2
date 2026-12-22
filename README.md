@@ -112,14 +112,17 @@ All admin endpoints return `401`/`403` with `Cache-Control: no-store` when unaut
 ## Project Structure
 
 ```text
-├── api/                          # Vercel serverless API route wrappers
-│   ├── admin/                    # Admin endpoints (ai-config, doctor-applications, integrations-status)
-│   ├── ai/                       # AI endpoints (status, portal-guide, health-assistant)
-│   ├── push/                     # Web Push & cron endpoints
-│   ├── public-home.ts
-│   └── turn-credentials.ts
-├── server/                       # Shared backend handlers & server tests
+├── api/                          # Consolidated Vercel serverless functions (6 total, Hobby limit: 12)
+│   ├── admin.ts                  # Routes /api/admin/* (ai-config, ai-config/test, doctor-applications, integrations-status)
+│   ├── ai.ts                     # Routes /api/ai/* (status, portal-guide, health-assistant, health-assistant/test-key)
+│   ├── push.ts                   # Routes /api/push/{status,subscribe,test}
+│   ├── push/cron.ts              # Standalone Vercel Cron target (/api/push/cron)
+│   ├── public-home.ts            # Public landing data (/api/public-home)
+│   └── turn-credentials.ts       # WebRTC STUN/TURN credentials (/api/turn-credentials)
+├── server/                       # Shared backend handlers, dispatcher & tests
 │   ├── aiHandlers.ts
+│   ├── apiRouter.ts
+│   ├── apiRouter.test.ts
 │   ├── auth.test.ts
 │   ├── doctorApplicationsService.ts
 │   ├── httpUtils.ts
