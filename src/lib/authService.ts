@@ -3,10 +3,14 @@ import {
   sanitizePlainText,
   sanitizeSingleLine,
 } from '../utils/validation';
-import { buildOAuthCallbackUrl, validateAvatarFile } from '../utils/authValidation';
+import {
+  buildOAuthCallbackUrl,
+  extractVerifiedRoles,
+  isSchemaMissingError,
+  validateAvatarFile,
+} from '../utils/authValidation';
 import type {
   AccountBundle,
-  AppRole,
   DoctorProfileRecord,
   OnboardingStatusRecord,
   ProfileRecord,
@@ -14,11 +18,51 @@ import type {
   UserPreferencesRecord,
 } from '../types/database';
 
+export type ServiceErrorCode =
+  | 'not_configured'
+  | 'schema_pending'
+  | 'missing_profile'
+  | 'missing_role'
+  | 'timeout'
+  | 'unauthorized'
+  | 'validation'
+  | 'network'
+  | 'unknown';
+
 export interface ServiceResult<T> {
   ok: boolean;
   data?: T;
   error?: string;
-  code?: 'not_configured' | 'schema_pending' | 'unauthorized' | 'validation' | 'network' | 'unknown';
+  code?: ServiceErrorCode;
+}
+
+export const AUTH_REQUEST_TIMEOUT_MS = 10_000;
+
+export class RequestTimeoutError extends Error {
+  constructor(label: string, timeoutMs: number) {
+    super(`${label} timed out after ${Math.round(timeoutMs / 1000)}s. Please check your connection and try again.`);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+export async function withTimeout<T>(
+  promise: PromiseLike<T>,
+  timeoutMs: number = AUTH_REQUEST_TIMEOUT_MS,
+  label: string = 'Request'
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new RequestTimeoutError(label, timeoutMs)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
 }
 
 const NOT_CONFIGURED_MESSAGE =
@@ -188,61 +232,120 @@ export async function loadAccountBundle(userId: string): Promise<ServiceResult<A
     return { ok: false, code: 'not_configured', error: NOT_CONFIGURED_MESSAGE };
   }
 
-  const [profileRes, rolesRes, doctorRes, prefsRes, notifRes, onboardRes] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-    supabase.from('user_roles').select('role').eq('user_id', userId),
-    supabase.from('doctor_profiles').select('*').eq('user_id', userId).maybeSingle(),
-    supabase.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
-    supabase.from('user_notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
-    supabase.from('onboarding_status').select('*').eq('user_id', userId).maybeSingle(),
-  ]);
-
-  if (profileRes.error || !profileRes.data) {
+  let results;
+  try {
+    results = await withTimeout(
+      Promise.all([
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+        supabase.from('user_roles').select('role').eq('user_id', userId),
+        supabase.from('doctor_profiles').select('*').eq('user_id', userId).maybeSingle(),
+        supabase.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
+        supabase.from('user_notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
+        supabase.from('onboarding_status').select('*').eq('user_id', userId).maybeSingle(),
+      ]),
+      AUTH_REQUEST_TIMEOUT_MS,
+      'Account profile and role lookup'
+    );
+  } catch (err) {
+    if (err instanceof RequestTimeoutError) {
+      return { ok: false, code: 'timeout', error: err.message };
+    }
     return {
       ok: false,
       code: 'network',
-      error: profileRes.error?.message ?? 'Unable to load account profile.',
+      error: err instanceof Error ? err.message : 'Unable to reach Supabase to load your account.',
     };
   }
 
-  const roles = (rolesRes.data ?? []).map((row) => row.role as AppRole);
+  const [profileRes, rolesRes, doctorRes, prefsRes, notifRes, onboardRes] = results;
+
+  if (isSchemaMissingError(profileRes.error) || isSchemaMissingError(rolesRes.error)) {
+    return {
+      ok: false,
+      code: 'schema_pending',
+      error:
+        'Required Supabase authentication tables (profiles / user_roles) are missing. Run the migrations in supabase/migrations/ (starting with 0001_phase2_auth_profiles_rbac.sql).',
+    };
+  }
+
+  if (profileRes.error) {
+    return {
+      ok: false,
+      code: 'network',
+      error: profileRes.error.message || 'Unable to load your account profile.',
+    };
+  }
+
+  if (!profileRes.data) {
+    return {
+      ok: false,
+      code: 'missing_profile',
+      error:
+        'No profile record was found for this authenticated account. Confirm migration 0001 and 0009 are applied or ask an administrator to review your account.',
+    };
+  }
+
+  if (rolesRes.error) {
+    return {
+      ok: false,
+      code: 'network',
+      error: rolesRes.error.message || 'Unable to verify your assigned account role.',
+    };
+  }
+
+  const verifiedRoles = extractVerifiedRoles(rolesRes.data);
+  if (verifiedRoles.length === 0) {
+    return {
+      ok: false,
+      code: 'missing_role',
+      error:
+        'No valid application role (patient, doctor, or admin) is assigned to this account yet. Contact an administrator to assign your role before accessing a dashboard.',
+    };
+  }
+
   const now = new Date().toISOString();
 
   return {
     ok: true,
     data: {
       profile: profileRes.data as ProfileRecord,
-      roles: roles.length > 0 ? roles : ['patient'],
-      doctorProfile: (doctorRes.data as DoctorProfileRecord | null) ?? null,
+      roles: verifiedRoles,
+      doctorProfile: !doctorRes.error ? ((doctorRes.data as DoctorProfileRecord | null) ?? null) : null,
       preferences:
-        (prefsRes.data as UserPreferencesRecord | null) ?? {
-          user_id: userId,
-          theme: 'system',
-          accent_color: 'blue',
-          easy_mode: false,
-          preferred_language: 'en',
-          read_aloud_enabled: false,
-          updated_at: now,
-        },
+        !prefsRes.error && prefsRes.data
+          ? (prefsRes.data as UserPreferencesRecord)
+          : {
+              user_id: userId,
+              theme: 'system',
+              accent_color: 'blue',
+              easy_mode: false,
+              preferred_language: 'en',
+              read_aloud_enabled: false,
+              updated_at: now,
+            },
       notifications:
-        (notifRes.data as UserNotificationPreferencesRecord | null) ?? {
-          user_id: userId,
-          email_updates: true,
-          appointment_reminders: true,
-          medication_reminders: true,
-          maternal_updates: false,
-          platform_announcements: true,
-          updated_at: now,
-        },
+        !notifRes.error && notifRes.data
+          ? (notifRes.data as UserNotificationPreferencesRecord)
+          : {
+              user_id: userId,
+              email_updates: true,
+              appointment_reminders: true,
+              medication_reminders: true,
+              maternal_updates: false,
+              platform_announcements: true,
+              updated_at: now,
+            },
       onboarding:
-        (onboardRes.data as OnboardingStatusRecord | null) ?? {
-          user_id: userId,
-          completed: false,
-          skipped: false,
-          current_step: 1,
-          completed_at: null,
-          updated_at: now,
-        },
+        !onboardRes.error && onboardRes.data
+          ? (onboardRes.data as OnboardingStatusRecord)
+          : {
+              user_id: userId,
+              completed: false,
+              skipped: false,
+              current_step: 1,
+              completed_at: null,
+              updated_at: now,
+            },
     },
   };
 }
@@ -468,25 +571,47 @@ export async function fetchAdminOverviewCounts(): Promise<
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, code: 'not_configured', error: NOT_CONFIGURED_MESSAGE };
   }
-  const [usersRes, doctorsRes, pendingAppRes, pendingDocRes, inquiriesRes] = await Promise.all([
-    supabase.from('profiles').select('id', { count: 'exact', head: true }),
-    supabase
-      .from('doctor_profiles')
-      .select('user_id', { count: 'exact', head: true })
-      .eq('verification_status', 'verified'),
-    supabase
-      .from('doctor_applications')
-      .select('id', { count: 'exact', head: true })
-      .in('status', ['pending', 'under_review', 'more_info_required']),
-    supabase
-      .from('doctor_profiles')
-      .select('user_id', { count: 'exact', head: true })
-      .eq('verification_status', 'pending'),
-    supabase.from('contact_inquiries').select('id', { count: 'exact', head: true }),
-  ]);
+  let results;
+  try {
+    results = await withTimeout(
+      Promise.all([
+        supabase.from('profiles').select('id', { count: 'exact', head: true }),
+        supabase
+          .from('doctor_profiles')
+          .select('user_id', { count: 'exact', head: true })
+          .eq('verification_status', 'verified'),
+        supabase
+          .from('doctor_applications')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['pending', 'under_review', 'more_info_required']),
+        supabase
+          .from('doctor_profiles')
+          .select('user_id', { count: 'exact', head: true })
+          .eq('verification_status', 'pending'),
+        supabase.from('contact_inquiries').select('id', { count: 'exact', head: true }),
+      ]),
+      AUTH_REQUEST_TIMEOUT_MS,
+      'Admin overview metrics'
+    );
+  } catch (err) {
+    if (err instanceof RequestTimeoutError) {
+      return { ok: false, code: 'timeout', error: err.message };
+    }
+    return {
+      ok: false,
+      code: 'network',
+      error: err instanceof Error ? err.message : 'Unable to load admin overview metrics.',
+    };
+  }
+
+  const [usersRes, doctorsRes, pendingAppRes, pendingDocRes, inquiriesRes] = results;
 
   if (usersRes.error) {
-    return { ok: false, code: 'unauthorized', error: usersRes.error.message };
+    return {
+      ok: false,
+      code: isSchemaMissingError(usersRes.error) ? 'schema_pending' : 'unauthorized',
+      error: usersRes.error.message,
+    };
   }
 
   const pendingCount = !pendingAppRes.error

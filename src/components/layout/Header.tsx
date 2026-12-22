@@ -10,7 +10,7 @@ import { AccountMenu } from './AccountMenu';
 
 export function Header() {
   const { currentPath, language, setLanguage, theme, toggleTheme, t, p2, p6, p7, p8 } = useApp();
-  const { configured, loading, user, roles, signOut } = useAuth();
+  const { configured, loading, user, roles, rolesResolved, signOut } = useAuth();
   const [servicesOpen, setServicesOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -72,9 +72,9 @@ export function Header() {
   ];
 
   const isExploreActive = exploreLinks.some((item) => isActivePath(currentPath, item.to));
-  const isAdmin = !loading && roles.includes('admin');
-  const isDoctor = !loading && !isAdmin && roles.includes('doctor');
-  const dashboardRoute = loading ? '/dashboard' : getDashboardRouteForRoles(roles);
+  const isAdmin = !loading && rolesResolved && roles.includes('admin');
+  const isDoctor = !loading && rolesResolved && !isAdmin && roles.includes('doctor');
+  const dashboardRoute = loading || !rolesResolved ? '/dashboard' : getDashboardRouteForRoles(roles);
   const dashboardLabel = isAdmin
     ? p2.accountMenu.adminDashboard
     : isDoctor

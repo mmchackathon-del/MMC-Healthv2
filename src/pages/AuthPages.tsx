@@ -3,7 +3,6 @@ import { CheckCircle2, Info } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  loadAccountBundle,
   registerWithSupabase,
   requestPasswordReset,
   signInWithSupabase,
@@ -25,7 +24,7 @@ import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 
 export function SignInPage() {
   const { language, p2, t, navigate, pushToast } = useApp();
-  const { sessionExpired, clearSessionExpired } = useAuth();
+  const { sessionExpired, clearSessionExpired, resolveAccountForUser, signOut } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<AuthValidationErrors>({});
@@ -49,12 +48,18 @@ export function SignInPage() {
       setSubmitError(res.error ?? t.common.errorTitle);
       return;
     }
-    const bundleRes = await loadAccountBundle(res.data.userId);
-    const targetRoute =
-      bundleRes.ok && bundleRes.data
-        ? getDashboardRouteForRoles(bundleRes.data.roles)
-        : '/dashboard';
+    const bundleRes = await resolveAccountForUser(res.data.userId);
     setWorking(false);
+    if (!bundleRes.ok || !bundleRes.data || bundleRes.data.roles.length === 0) {
+      // Never blindly redirect to the patient dashboard when role verification fails
+      await signOut();
+      setSubmitError(
+        bundleRes.error ??
+          'Unable to verify your account profile and role. Please try again or contact support.'
+      );
+      return;
+    }
+    const targetRoute = getDashboardRouteForRoles(bundleRes.data.roles);
     pushToast({ title: p2.auth.signInButton, tone: 'success' });
     navigate(targetRoute, { replace: true });
   };
@@ -486,7 +491,7 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const { language, p2, t, navigate } = useApp();
-  const { roles } = useAuth();
+  const { roles, rolesResolved } = useAuth();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<AuthValidationErrors>({});
@@ -536,9 +541,11 @@ export function ResetPasswordPage() {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => navigate(getDashboardRouteForRoles(roles))}
+              onClick={() =>
+                navigate(rolesResolved ? getDashboardRouteForRoles(roles) : '/signin')
+              }
             >
-              {p2.onboarding.enterDashboard}
+              {rolesResolved ? p2.onboarding.enterDashboard : t.nav.signIn}
             </Button>
           </div>
         ) : (

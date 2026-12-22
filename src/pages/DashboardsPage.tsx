@@ -54,7 +54,7 @@ export function PatientDashboardPage() {
   const canApplyAsDoctor = !roles.includes('doctor') && !roles.includes('admin');
 
   return (
-    <ProtectedRoute requiredRole="patient">
+    <ProtectedRoute requiredRole="patient" redirectToPrimaryDashboard>
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         <header className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-6 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3.5">
@@ -370,23 +370,39 @@ export function DoctorDashboardPage() {
 
 export function AdminDashboardPage() {
   const { language, p2 } = useApp();
-  const { loading, user, roles } = useAuth();
+  const { loading, user, roles, rolesResolved } = useAuth();
   const [counts, setCounts] = useState<{
     users: number;
     doctors: number;
     pendingDoctors: number;
     inquiries: number;
   } | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<keyof typeof p2.dashboards.adminNav>('overview');
 
+  const loadOverview = async () => {
+    setOverviewLoading(true);
+    setOverviewError(null);
+    const res = await fetchAdminOverviewCounts();
+    setOverviewLoading(false);
+    if (res.ok && res.data) {
+      setCounts(res.data);
+    } else {
+      setOverviewError(
+        res.error ??
+          (language === 'ne'
+            ? 'प्रशासक सारांश तथ्याङ्क लोड गर्न सकिएन।'
+            : 'Unable to load admin overview metrics.')
+      );
+    }
+  };
+
   useEffect(() => {
-    if (loading || !user || !roles.includes('admin')) return;
-    void fetchAdminOverviewCounts().then((res) => {
-      if (res.ok && res.data) {
-        setCounts(res.data);
-      }
-    });
-  }, [loading, user, roles]);
+    if (loading || !user || !rolesResolved || !roles.includes('admin')) return;
+    void loadOverview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, user, rolesResolved, roles]);
 
   const navItems: Array<{ key: keyof typeof p2.dashboards.adminNav; Icon: typeof LayoutDashboard }> = [
     { key: 'overview', Icon: LayoutDashboard },
@@ -448,6 +464,22 @@ export function AdminDashboardPage() {
 
             {activeTab === 'overview' ? (
               <>
+                {overviewError ? (
+                  <div
+                    role="alert"
+                    className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/45 bg-warning-soft/60 p-4 text-sm text-ink"
+                  >
+                    <p>{overviewError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void loadOverview()}
+                      className="min-h-9 rounded-lg border border-border-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+                    >
+                      {language === 'ne' ? 'फेरि प्रयास गर्नुहोस्' : 'Retry'}
+                    </button>
+                  </div>
+                ) : null}
+
                 <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {[
                     {
@@ -486,13 +518,17 @@ export function AdminDashboardPage() {
                       }`}
                     >
                       <p className="text-xs font-medium text-ink-muted">{item.label}</p>
-                      <p
-                        className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
-                          item.accent ? 'text-accent-text' : 'text-ink'
-                        }`}
-                      >
-                        {item.val !== undefined ? item.val : '—'}
-                      </p>
+                      {overviewLoading && item.val === undefined ? (
+                        <div className="mt-3 h-7 w-16 animate-pulse rounded bg-surface-subtle" />
+                      ) : (
+                        <p
+                          className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
+                            item.accent ? 'text-accent-text' : 'text-ink'
+                          }`}
+                        >
+                          {item.val !== undefined ? item.val : '—'}
+                        </p>
+                      )}
                     </button>
                   ))}
                 </div>

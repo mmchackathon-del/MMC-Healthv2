@@ -18,7 +18,7 @@ import { AppLink } from '../ui/Button';
 
 export function AccountMenu() {
   const { p2, navigate, pushToast } = useApp();
-  const { account, loading, user, roles, signOut } = useAuth();
+  const { account, loading, user, roles, rolesResolved, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -45,9 +45,9 @@ export function AccountMenu() {
 
   const displayName = account?.profile.display_name ?? user.email ?? 'User';
   const avatarUrl = account?.profile.avatar_url ?? null;
-  const isAdmin = !loading && roles.includes('admin');
-  const isDoctor = !loading && !isAdmin && roles.includes('doctor');
-  const dashboardRoute = loading ? '/dashboard' : getDashboardRouteForRoles(roles);
+  const isAdmin = !loading && rolesResolved && roles.includes('admin');
+  const isDoctor = !loading && rolesResolved && !isAdmin && roles.includes('doctor');
+  const dashboardRoute = loading || !rolesResolved ? '/dashboard' : getDashboardRouteForRoles(roles);
   const dashboardLabel = isAdmin
     ? p2.accountMenu.adminDashboard
     : isDoctor

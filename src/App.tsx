@@ -149,10 +149,13 @@ function RouteRenderer() {
     case '/auth/callback':
       return <AuthCallbackPage />;
     case '/dashboard':
+    case '/patient/dashboard':
       return <PatientDashboardPage />;
     case '/dashboard/doctor':
+    case '/doctor/dashboard':
       return <DoctorDashboardPage />;
     case '/dashboard/admin':
+    case '/admin/dashboard':
       return <AdminDashboardPage />;
     case '/apply-doctor':
       return <ApplyDoctorPage />;

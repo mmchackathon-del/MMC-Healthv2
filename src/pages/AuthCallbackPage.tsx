@@ -8,7 +8,7 @@ import {
   getDashboardRouteForRoles,
   sanitizeInternalRedirectPath,
 } from '../utils/authValidation';
-import { AppLink } from '../components/ui/Button';
+import { AppLink, Button } from '../components/ui/Button';
 import { SwasthyaSetuLogo } from '../components/brand/SwasthyaSetuLogo';
 import { SupabaseNotice } from '../components/shared/SupabaseNotice';
 
@@ -39,10 +39,26 @@ function readCallbackParams(): {
 
 export function AuthCallbackPage() {
   const { language, p2, t, navigate, pushToast } = useApp();
-  const { configured, loading, user, roles } = useAuth();
+  const {
+    configured,
+    loading,
+    user,
+    roles,
+    rolesResolved,
+    accountStatus,
+    accountError,
+    retryAccountLoad,
+    signOut,
+  } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const initialParamsRef = useRef(readCallbackParams());
   const handledRedirectRef = useRef(false);
+
+  const hasAccountFailure =
+    !loading &&
+    accountStatus !== 'idle' &&
+    accountStatus !== 'loading' &&
+    accountStatus !== 'ready';
 
   useEffect(() => {
     const params = initialParamsRef.current;
@@ -57,7 +73,15 @@ export function AuthCallbackPage() {
   useEffect(() => {
     if (errorMessage || !configured || loading || handledRedirectRef.current) return;
 
-    if (user) {
+    if (user && hasAccountFailure) {
+      setErrorMessage(
+        accountError ??
+          'Unable to verify your account profile and role. Please retry or sign in again.'
+      );
+      return;
+    }
+
+    if (user && rolesResolved) {
       handledRedirectRef.current = true;
       if (typeof window !== 'undefined' && (window.location.search || window.location.hash)) {
         window.history.replaceState({}, '', '/auth/callback');
@@ -68,10 +92,15 @@ export function AuthCallbackPage() {
       let target = roleDashboard;
 
       if (safeNext) {
-        if (safeNext.startsWith('/dashboard/admin')) {
+        if (safeNext.startsWith('/dashboard/admin') || safeNext.startsWith('/admin/dashboard')) {
           target = canAccessRoleArea(roles, 'admin') ? '/dashboard/admin' : roleDashboard;
-        } else if (safeNext.startsWith('/dashboard/doctor')) {
+        } else if (
+          safeNext.startsWith('/dashboard/doctor') ||
+          safeNext.startsWith('/doctor/dashboard')
+        ) {
           target = canAccessRoleArea(roles, 'doctor') ? '/dashboard/doctor' : roleDashboard;
+        } else if (safeNext === '/dashboard' || safeNext === '/patient/dashboard') {
+          target = roleDashboard;
         } else {
           target = safeNext as typeof roleDashboard;
         }
@@ -82,8 +111,12 @@ export function AuthCallbackPage() {
       return;
     }
 
-    // Allow Supabase's detectSessionInUrl PKCE exchange a short window to settle
-    const waitMs = initialParamsRef.current.hasCodeOrToken ? 4000 : 1200;
+    if (user) {
+      return;
+    }
+
+    // Allow Supabase's detectSessionInUrl PKCE exchange a bounded window to settle
+    const waitMs = initialParamsRef.current.hasCodeOrToken ? 6000 : 1500;
     const timer = window.setTimeout(() => {
       if (!handledRedirectRef.current) {
         setErrorMessage(formatOAuthCallbackError(null, null));
@@ -91,7 +124,19 @@ export function AuthCallbackPage() {
     }, waitMs);
 
     return () => window.clearTimeout(timer);
-  }, [errorMessage, configured, loading, user, roles, navigate, pushToast, p2.auth.signInButton]);
+  }, [
+    errorMessage,
+    configured,
+    loading,
+    user,
+    roles,
+    rolesResolved,
+    hasAccountFailure,
+    accountError,
+    navigate,
+    pushToast,
+    p2.auth.signInButton,
+  ]);
 
   return (
     <div className="mx-auto max-w-xl px-4 py-12 sm:px-6 lg:py-20">
@@ -126,9 +171,35 @@ export function AuthCallbackPage() {
               </h1>
               <p className="text-sm leading-relaxed text-ink-secondary">{errorMessage}</p>
               <div className="flex flex-wrap gap-3 pt-2">
-                <AppLink to="/signin" variant="primary" size="md">
-                  {p2.auth.oauthBackToSignIn}
-                </AppLink>
+                {user ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      void retryAccountLoad();
+                    }}
+                  >
+                    {language === 'ne' ? 'फेरि प्रयास गर्नुहोस्' : 'Retry'}
+                  </Button>
+                ) : null}
+                {user ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      void signOut().then(() => navigate('/signin', { replace: true }));
+                    }}
+                  >
+                    {p2.auth.signOutButton}
+                  </Button>
+                ) : (
+                  <AppLink to="/signin" variant="primary" size="md">
+                    {p2.auth.oauthBackToSignIn}
+                  </AppLink>
+                )}
                 <AppLink to="/" variant="outline" size="md">
                   {t.common.backHome}
                 </AppLink>

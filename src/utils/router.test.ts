@@ -45,8 +45,11 @@ test('Phase 2 routes resolve accurately', () => {
     '/reset-password',
     '/auth/callback',
     '/dashboard',
+    '/patient/dashboard',
     '/dashboard/doctor',
+    '/doctor/dashboard',
     '/dashboard/admin',
+    '/admin/dashboard',
     '/apply-doctor',
     '/profile',
     '/settings',
@@ -58,6 +61,10 @@ test('Phase 2 routes resolve accurately', () => {
     assert.equal(matchRoute(route), route);
     assert.equal(matchRoute(`${route.toUpperCase()}/?ref=test`), route);
   }
+  assert.equal(isActivePath('/patient/dashboard', '/dashboard'), true);
+  assert.equal(isActivePath('/doctor/dashboard', '/dashboard/doctor'), true);
+  assert.equal(isActivePath('/admin/dashboard', '/dashboard/admin'), true);
+  assert.equal(isActivePath('/patient/dashboard', '/dashboard/admin'), false);
 });
 
 test('getHospitalSlugFromPath extracts valid slugs and rejects invalid paths', () => {

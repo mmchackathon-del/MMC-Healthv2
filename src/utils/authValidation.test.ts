@@ -189,3 +189,31 @@ test('OAuth callback URL builder, open-redirect guard, and error mapper stay saf
   assert.match(formatOAuthCallbackError('invalid_request', 'invalid redirect_uri'), /redirect url/i);
   assert.match(formatOAuthCallbackError('unknown', 'raw internal secret'), /unable to complete/i);
 });
+
+test('extractVerifiedRoles, isSchemaMissingError, and getPrimaryDashboardRedirect prevent silent patient fallbacks', async () => {
+  const {
+    extractVerifiedRoles,
+    getPrimaryDashboardRedirect,
+    isSchemaMissingError,
+  } = await import('./authValidation');
+
+  assert.deepEqual(extractVerifiedRoles([]), []);
+  assert.deepEqual(extractVerifiedRoles(null), []);
+  assert.deepEqual(extractVerifiedRoles([{ role: 'superadmin' }, { role: '' }]), []);
+  assert.deepEqual(extractVerifiedRoles([{ role: 'admin' }, { role: 'admin' }]), ['admin']);
+  assert.deepEqual(extractVerifiedRoles([{ role: 'patient' }, { role: 'doctor' }]), [
+    'patient',
+    'doctor',
+  ]);
+
+  assert.equal(isSchemaMissingError({ code: '42P01', message: 'relation "profiles" does not exist' }), true);
+  assert.equal(isSchemaMissingError({ code: 'PGRST205', message: 'Could not find the table public.user_roles' }), true);
+  assert.equal(isSchemaMissingError({ code: '42501', message: 'permission denied' }), false);
+  assert.equal(isSchemaMissingError(null), false);
+
+  assert.equal(getPrimaryDashboardRedirect(['patient'], 'patient'), null);
+  assert.equal(getPrimaryDashboardRedirect(['doctor'], 'patient'), '/dashboard/doctor');
+  assert.equal(getPrimaryDashboardRedirect(['admin'], 'patient'), '/dashboard/admin');
+  assert.equal(getPrimaryDashboardRedirect(['admin'], 'doctor'), null);
+  assert.equal(getPrimaryDashboardRedirect(['admin'], 'admin'), null);
+});

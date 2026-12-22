@@ -153,6 +153,39 @@ export function calculateProfileCompletion(profile: Partial<ProfileRecord> | nul
   return Math.round((filled / fields.length) * 100);
 }
 
+export const VALID_APP_ROLES = ['patient', 'doctor', 'admin'] as const;
+
+export function isValidAppRole(value: unknown): value is AppRole {
+  return typeof value === 'string' && (VALID_APP_ROLES as readonly string[]).includes(value);
+}
+
+/**
+ * Extracts strictly validated application roles from Supabase rows.
+ * Never fabricates a fallback role when rows are missing or invalid.
+ */
+export function extractVerifiedRoles(rows: ReadonlyArray<{ role?: unknown }> | null | undefined): AppRole[] {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const seen = new Set<AppRole>();
+  for (const row of rows) {
+    if (row && isValidAppRole(row.role)) {
+      seen.add(row.role);
+    }
+  }
+  return Array.from(seen);
+}
+
+export function isSchemaMissingError(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false;
+  const code = (error.code ?? '').toUpperCase();
+  const msg = (error.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
+
 export function getPrimaryRole(roles: readonly AppRole[]): AppRole {
   if (roles.includes('admin')) return 'admin';
   if (roles.includes('doctor')) return 'doctor';
@@ -179,6 +212,17 @@ export function getDashboardRouteForRoles(roles: readonly AppRole[]): '/dashboar
   if (primary === 'admin') return '/dashboard/admin';
   if (primary === 'doctor') return '/dashboard/doctor';
   return '/dashboard';
+}
+
+export function getPrimaryDashboardRedirect(
+  roles: readonly AppRole[],
+  currentRequiredRole: AppRole
+): '/dashboard/doctor' | '/dashboard/admin' | null {
+  if (currentRequiredRole !== 'patient') return null;
+  const primary = getPrimaryRole(roles);
+  if (primary === 'admin') return '/dashboard/admin';
+  if (primary === 'doctor') return '/dashboard/doctor';
+  return null;
 }
 
 export function getInitials(displayName: string): string {

@@ -21,8 +21,11 @@ export type RoutePath =
   | '/reset-password'
   | '/auth/callback'
   | '/dashboard'
+  | '/patient/dashboard'
   | '/dashboard/doctor'
+  | '/doctor/dashboard'
   | '/dashboard/admin'
+  | '/admin/dashboard'
   | '/apply-doctor'
   | '/profile'
   | '/settings'
@@ -55,8 +58,11 @@ export const KNOWN_ROUTES: readonly RoutePath[] = [
   '/reset-password',
   '/auth/callback',
   '/dashboard',
+  '/patient/dashboard',
   '/dashboard/doctor',
+  '/doctor/dashboard',
   '/dashboard/admin',
+  '/admin/dashboard',
   '/apply-doctor',
   '/profile',
   '/settings',
@@ -121,6 +127,24 @@ export function isActivePath(currentPath: string, targetPath: RoutePath): boolea
     return true;
   }
   if (targetPath === '/appointments' && normalizedCurrent.startsWith('/appointments/')) {
+    return true;
+  }
+  if (
+    targetPath === '/dashboard' &&
+    (normalizedCurrent === '/patient/dashboard' || normalizedCurrent === '/dashboard')
+  ) {
+    return true;
+  }
+  if (
+    targetPath === '/dashboard/doctor' &&
+    (normalizedCurrent === '/doctor/dashboard' || normalizedCurrent === '/dashboard/doctor')
+  ) {
+    return true;
+  }
+  if (
+    targetPath === '/dashboard/admin' &&
+    (normalizedCurrent === '/admin/dashboard' || normalizedCurrent === '/dashboard/admin')
+  ) {
     return true;
   }
   return normalizedCurrent === targetPath;
