@@ -10,7 +10,7 @@
 
 SwasthyaSetu is a 9-phase full-stack healthcare platform built with **React 19 + Vite**, shared TypeScript backend modules under `/server/` serving **both** **Express (`server.ts`)** and **Vercel Node.js Serverless Functions (`/api/**`)**, and **Supabase** (PostgreSQL + Auth + Storage + Realtime). Before production launch, live probes confirm:
 
-1. **No `.env` Files in Repository & Partial Runtime Secrets:** There are no `.env`, `.env.local`, or `.env.production` files committed. In the live runtime environment, `PORT`, `NODE_ENV`, `APP_URL`, `GEMINI_API_KEY`, and Supabase public connection keys are injected, while **TURN relay secrets, `SUPABASE_SERVICE_ROLE_KEY`, `AI_CONFIG_ENCRYPTION_KEY`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`, `CRON_SECRET`, and `VITE_GOOGLE_MAPS_API_KEY` must be configured in hosting secrets**.
+1. **No `.env` Files in Repository & Partial Runtime Secrets:** There are no `.env`, `.env.local`, or `.env.production` files committed. In the live runtime environment, `PORT`, `NODE_ENV`, `APP_URL`, `GEMINI_API_KEY`, and Supabase public connection keys are injected, while **TURN relay secrets, `SUPABASE_SERVICE_ROLE_KEY`, `AI_CONFIG_ENCRYPTION_KEY`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`, and `CRON_SECRET` must be configured in hosting secrets**. Interactive maps via Leaflet + OpenFreeMap + OpenStreetMap Overpass require **zero API keys**.
 2. **Supabase Schema Migrations (`0001`–`0007`) Need Owner Application:** Live probes still detect `schemaPending: true` until all 7 SQL migrations (`0001` through `0007`) are applied sequentially and an initial `admin` user is seeded into `public.user_roles`.
 3. **Dual Vercel + Node.js Architecture Now Active:** Every API endpoint (`/api/public-home`, `/api/turn-credentials`, `/api/ai/status`, `/api/ai/health-assistant`, `/api/admin/ai-config*`, `/api/admin/integrations-status`, `/api/push/*`) is exposed via `/api/*.ts` Vercel Serverless Functions **and** Express `server.ts`, backed by unified logic in `/server/*.ts`.
 4. **WebRTC Calling Is Currently STUN-Only:** Signaling uses Supabase Realtime + RPCs cleanly, **but no TURN server (`TURN_URLS` + `TURN_SHARED_SECRET`) is configured**. Calls will fail behind carrier-grade NAT (Nepal 4G/5G) or hospital firewalls until a TURN provider (`coturn`, Metered, Cloudflare Calls TURN, Twilio NTS) is configured.
@@ -42,9 +42,9 @@ SwasthyaSetu is a 9-phase full-stack healthcare platform built with **React 19 +
 | **C. WebRTC** | TURN Relay Servers | `TURN_URLS` | Media relay across strict NATs, mobile data & hospital firewalls | **Strongly Recommended / Critical for Prod Calls** | Self-hosted `coturn`, Metered, Cloudflare Calls TURN, or Twilio NTS | Server-only Env Vars (NEVER `VITE_`) | **Missing** (`stun_only` mode active) |
 | **C. WebRTC** | Ephemeral TURN Secret | `TURN_SHARED_SECRET`, `TURN_TTL_SECONDS` (300–3600) | Preferred HMAC-SHA1 time-limited credentials in `/api/turn-credentials` | **Required if using dynamic TURN** | TURN provider secret / `coturn` `static-auth-secret` | Server-only Env Vars (NEVER `VITE_`) | **Missing** |
 | **C. WebRTC** | Static TURN Credentials | `TURN_USERNAME`, `TURN_PASSWORD` | Fallback static credentials if `TURN_SHARED_SECRET` unused | Optional fallback | TURN provider dashboard | Server-only Env Vars (NEVER `VITE_`) | **Missing** |
-| **D. Maps & Geo** | Google Maps JS API | `VITE_GOOGLE_MAPS_API_KEY` | Interactive Hospital Map (`@vis.gl/react-google-maps`, `AdvancedMarker`) | **Recommended** (falls back to list view if unset) | Google Cloud Console → Maps JavaScript API | Client Env Vars / `.env.local` (Restrict HTTP referrer!) | **Unverified / Missing in shell** |
-| **D. Maps & Geo** | Browser Geolocation | Browser `navigator.geolocation` | Ephemeral user coordinates for distance sorting & map center | Built-in (HTTPS required) | User browser permission prompt | User browser runtime | **Configured** (requires HTTPS in prod) |
-| **D. Maps & Geo** | Google Maps External Links | None (`https://www.google.com/maps/dir/` & `/search/`) | Opens external turn-by-turn directions | Built-in | Public Google Maps URLs | Built into `src/utils/geo.ts` | **Configured** |
+| **D. Maps & Geo** | Leaflet + OpenFreeMap + Overpass OSM | None required (optional `VITE_MAP_*` / `VITE_OVERPASS_API_URL`) | Interactive Hospital Map (`leaflet`, `@maplibre/maplibre-gl-leaflet`, `leaflet.markercluster`) & live OSM nearby discovery | Built-in | Public OpenFreeMap styles & Overpass API | `src/config/mapConfig.ts`, `src/components/hospitals/HospitalMap.tsx` | **Configured (Keyless)** |
+| **D. Maps & Geo** | Browser Geolocation | Browser `navigator.geolocation` | Ephemeral user coordinates for distance sorting, Overpass nearby search & map center | Built-in (HTTPS required) | User browser permission prompt | User browser runtime | **Configured** (requires HTTPS in prod) |
+| **D. Maps & Geo** | OpenStreetMap External Links | None (`https://www.openstreetmap.org/directions` & `/search`) | Opens external directions | Built-in | Public OpenStreetMap URLs | Built into `src/utils/geo.ts` | **Configured** |
 | **E. Hospital Data** | Nepal NHFR | Admin CSV import / Manual CRUD / NHFR Developer Portal | Populates `healthcare_facilities`, `facility_identifiers`, `facility_services` | **Required for Hospital Directory** | NHFR (`nhfr.mohp.gov.np`) authorized dataset or Admin entry | `/dashboard/admin` → Hospitals tab | **Missing Data** (0 facilities until imported) |
 | **F. Push** | In-Tab / SW Local Notifications | `/public/sw.js` + Browser `Notification` API | Active-tab reminders & incoming call alerts (`postMessage`) | Optional | Browser permission | User `/medicines` Settings | **Configured (Active Tab Only)** |
 | **F. Push** | Background Web Push Worker | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` | Delivers pushes from `user_notifications` & `web_push_subscriptions` when browser is closed | Optional (recommended for medication alerts) | Generate via `npx web-push generate-vapid-keys` | Server-only Env Vars + Vercel Cron (`/api/push/cron`) | **Code Ready / Secrets Missing** |
@@ -117,15 +117,11 @@ SwasthyaSetu has **two completely separate AI-labeled features**:
 
 ### D. Maps and Location
 
-- **Code References:** `src/components/hospitals/HospitalMap.tsx`, `src/main.tsx`, `src/utils/geo.ts`, `src/pages/HospitalsPage.tsx`, `src/pages/HospitalDetailPage.tsx`, `src/pages/EmergencyPage.tsx`.
-- **Provider:** **Google Maps Platform** via `@vis.gl/react-google-maps`.
-- **Required Variable:** `VITE_GOOGLE_MAPS_API_KEY` (Public browser key).
-- **APIs Actually Used:**
-  - **Maps JavaScript API** (`<APIProvider apiKey={...} libraries={['marker']}>` + `<GoogleMap mapId="DEMO_MAP_ID">` + `<AdvancedMarker>` / `<Pin>` / `<InfoWindow>`).
-  - **NOT Used:** Places API, Geocoding API, Routes/Directions API REST endpoints, Distance Matrix API. Directions use free external Google Maps URLs (`https://www.google.com/maps/dir/?api=1&destination=...` and `https://www.google.com/maps/search/?api=1&query=...`).
-- **Browser Geolocation:** Uses `navigator.geolocation.getCurrentPosition()` only after explicit user consent modal. Coordinates are ephemeral in memory only (never stored in DB or `localStorage`). Requires HTTPS in production (`localhost` exempt in dev).
-- **Failure & Quota Defense:** `src/main.tsx` intercepts `window.gm_authFailure` and `OverQuotaMapError`/`QuotaExceededError` console errors to display a graceful banner and fall back to the text directory list.
-- **Key Security:** Must be restricted in Google Cloud Console by **HTTP Referrer** (your exact app domain + `localhost:3000/*`) and restricted to **Maps JavaScript API** only.
+- **Code References:** `src/config/mapConfig.ts`, `src/components/hospitals/HospitalMap.tsx`, `src/utils/geo.ts`, `src/utils/overpassUtils.ts`, `src/lib/overpassService.ts`, `src/pages/HospitalsPage.tsx`, `src/pages/HospitalDetailPage.tsx`.
+- **Provider:** **Leaflet** (`leaflet`, `leaflet.markercluster`) + **OpenFreeMap** vector tiles via `@maplibre/maplibre-gl-leaflet` + **OpenStreetMap Overpass API**. **Zero paid API keys required.**
+- **Optional Configuration (`VITE_MAP_*`):** Defaults to `VITE_MAP_TILE_PROVIDER="openfreemap"` (`liberty` & `dark` styles), overridable via `VITE_MAP_STYLE_URL`, `VITE_MAP_STYLE_DARK_URL`, `VITE_MAP_RASTER_TILE_URL`, or `VITE_OVERPASS_API_URL`.
+- **External Directions:** Built cleanly via `https://www.openstreetmap.org/directions` and `https://www.openstreetmap.org/search` (`src/utils/geo.ts`).
+- **Browser Geolocation:** Uses `navigator.geolocation.getCurrentPosition()` only after explicit user consent modal. Coordinates are ephemeral in memory only (never stored in DB or `localStorage`), and trigger session-cached Overpass healthcare queries (default 10 km, selectable 25 / 50 km) combined cautiously with Supabase directory records.
 
 ---
 
@@ -207,7 +203,7 @@ All file uploads use **Supabase Storage**, provisioned automatically by migratio
   - `APP_URL="https://your-domain.com"` (runtime host URL reference)
 - **Domain & HTTPS Requirements:**
   - Production **MUST** run over **HTTPS** (`https://`): required for WebRTC `navigator.mediaDevices.getUserMedia()` (audio/video calls & voice recorder), Browser Geolocation, and Service Worker registration (`/sw.js`).
-  - Update **Supabase Auth Site URL & Redirect URLs**, **Google Maps HTTP Referrer restrictions**, and custom DNS records (`A` / `CNAME` + SMTP `SPF`/`DKIM`/`DMARC`) to match your final custom domain.
+  - Update **Supabase Auth Site URL & Redirect URLs** and custom DNS records (`A` / `CNAME` + SMTP `SPF`/`DKIM`/`DMARC`) to match your final custom domain.
 
 ---
 
@@ -243,7 +239,8 @@ All file uploads use **Supabase Storage**, provisioned automatically by migratio
 | `SUPABASE_URL` | Server fallback | Public | `server.ts`, `server/aiProviders.ts` | `https://<ref>.supabase.co` | Falls back to `VITE_SUPABASE_URL` | Optional alias if separating client/server |
 | `SUPABASE_ANON_KEY` | Server fallback | Public | `server.ts` | Supabase anon key | Falls back to `VITE_SUPABASE_ANON_KEY` | Optional alias if separating client/server |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only | **CRITICAL SECRET** | `server/aiProviders.ts` | Supabase `service_role` key | `""` | **Missing** |
-| `VITE_GOOGLE_MAPS_API_KEY` | Client | Public (Referrer-restricted) | `src/components/hospitals/HospitalMap.tsx` | Google Cloud Maps JS API key | `""` | **Unverified / Unset in shell** |
+| `VITE_MAP_TILE_PROVIDER` | Client (optional) | Public | `src/config/mapConfig.ts` | `openfreemap` \| `raster` | `openfreemap` | **Configured (Default)** |
+| `VITE_OVERPASS_API_URL` | Client (optional) | Public | `src/config/mapConfig.ts` | Overpass interpreter URL | `https://overpass-api.de/api/interpreter` | **Configured (Default)** |
 | `AI_CONFIG_ENCRYPTION_KEY` | Server-only | **CRITICAL SECRET** | `server/aiProviders.ts` | 32+ char random string (`openssl rand -base64 32`) | `""` | **Missing** |
 | `AI_PROVIDER_DEFAULT` | Server-only | Config | `server/aiProviders.ts` | `gemini` \| `openai` \| `anthropic` \| `openai_compatible` | Auto-order (`gemini` first) | **Unset** (auto-picks Gemini) |
 | `AI_DEFAULT_MODEL` | Server-only | Config | `server/aiProviders.ts` | Provider model string (e.g. `gemini-helium`, `gpt-4o-mini`) | Provider default | **Unset** (`gemini-helium` active) |
@@ -296,8 +293,10 @@ VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_PUBLIC_KEY"
 # Required for Admin Console encrypted AI provider storage (ai_provider_configs)
 SUPABASE_SERVICE_ROLE_KEY="YOUR_SUPABASE_SERVICE_ROLE_KEY"
 
-# --- Google Maps Platform (Client Public Key — Restrict by HTTP Referrer & API) ---
-VITE_GOOGLE_MAPS_API_KEY="YOUR_GOOGLE_MAPS_JS_API_KEY"
+# --- Maps & Overpass Discovery (Keyless — optional provider overrides only) ---
+# VITE_MAP_TILE_PROVIDER="openfreemap"
+# VITE_MAP_STYLE_URL="https://tiles.openfreemap.org/styles/liberty"
+# VITE_OVERPASS_API_URL="https://overpass-api.de/api/interpreter"
 
 # --- WebRTC STUN / TURN Relay (STRICTLY SERVER-ONLY, NEVER VITE_) ---
 STUN_URLS="stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302"
@@ -346,13 +345,8 @@ AI_CUSTOM_API_KEY=""
    on conflict (user_id, role) do nothing;
    ```
 
-### Step 2: Google Maps Platform (`VITE_GOOGLE_MAPS_API_KEY`)
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and link a Billing Account.
-2. Enable **Maps JavaScript API** ([Maps JavaScript API Docs](https://developers.google.com/maps/documentation/javascript/overview)). (Do **not** enable Geocoding/Places/Routes unless you add features that use them.)
-3. Create an API key under **APIs & Services → Credentials** and configure:
-   - **Application restrictions:** Websites (HTTP referrers) → `https://your-domain.com/*` and `http://localhost:3000/*`.
-   - **API restrictions:** Restrict key → **Maps JavaScript API** only ([API Key Best Practices](https://developers.google.com/maps/api-security-best-practices)).
-4. Set `VITE_GOOGLE_MAPS_API_KEY` before running `npm run build`.
+### Step 2: Interactive Map & Overpass Configuration (Zero API Key Required)
+SwasthyaSetu uses **Leaflet**, **OpenFreeMap**, and **OpenStreetMap Overpass API** out of the box with no paid API keys. Optionally override `VITE_MAP_TILE_PROVIDER`, `VITE_MAP_STYLE_URL`, `VITE_MAP_STYLE_DARK_URL`, `VITE_MAP_RASTER_TILE_URL`, or `VITE_OVERPASS_API_URL` if hosting private tile or Overpass servers.
 
 ### Step 3: WebRTC TURN Relay (`TURN_URLS` + `TURN_SHARED_SECRET`)
 1. Provision a TURN service—either:
@@ -388,6 +382,6 @@ AI_CUSTOM_API_KEY=""
 
 `/dashboard/admin` → **Settings & Audit** now mounts `AdminIntegrationsPanel` backed by `GET / POST /api/admin/integrations-status`:
 - Displays non-secret live status (`Configured`, `Partial`, `Missing`, `Verify in Dashboard`, `Not Implemented`) with semantic icons + text labels for WCAG AA accessibility.
-- Probes all 7 SQL migrations (`0001`–`0007`), all 5 storage buckets (`avatars` public; 4 private clinical buckets), WebRTC TURN relay mode, Background Web Push VAPID readiness, AI Health Assistant encryption readiness, Google Maps JS key status, Custom SMTP checklist, and SMS status.
+- Probes all SQL migrations, all 5 storage buckets (`avatars` public; 4 private clinical buckets), WebRTC TURN relay mode, Background Web Push VAPID readiness, AI Health Assistant encryption readiness, Leaflet/OpenFreeMap/Overpass map status, Custom SMTP checklist, and SMS status.
 - Includes live **Test Connection** buttons (`test_supabase`, `test_turn`, `test_ai`) and **Refresh Status** without exposing any secret values to browser bundles or logs.
 

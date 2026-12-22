@@ -83,7 +83,21 @@ test('geo utilities validate coordinates, compute Haversine distance, and build 
     longitude: 85.324,
     name: 'Test',
   });
-  assert.equal(coordUrl, 'https://www.google.com/maps/dir/?api=1&destination=27.7172%2C85.324');
+  assert.equal(
+    coordUrl,
+    'https://www.openstreetmap.org/directions?to=27.717200%2C85.324000'
+  );
+
+  const routedUrl = buildDirectionsUrl({
+    latitude: 27.7172,
+    longitude: 85.324,
+    name: 'Test',
+    origin: { lat: 27.7, lng: 85.3 },
+  });
+  assert.equal(
+    routedUrl,
+    'https://www.openstreetmap.org/directions?route=27.700000%2C85.300000%3B27.717200%2C85.324000'
+  );
 
   const fallbackUrl = buildDirectionsUrl({
     latitude: null,
@@ -94,7 +108,7 @@ test('geo utilities validate coordinates, compute Haversine distance, and build 
   });
   assert.equal(
     fallbackUrl,
-    'https://www.google.com/maps/search/?api=1&query=Unit%20Clinic%2C%20Lalitpur%2C%20NP'
+    'https://www.openstreetmap.org/search?query=Unit%20Clinic%2C%20Lalitpur%2C%20NP'
   );
 });
 

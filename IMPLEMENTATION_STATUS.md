@@ -3,7 +3,7 @@
 **Current Status:** Phase 9 Completed (Production Readiness, Infrastructure, Vercel Serverless & Web Push)
 **Last Updated:** 2026-12-22
 **Supabase Live Status:** Client connected to a live Supabase project endpoint in this runtime environment. Migrations `0001` through `0007_phase8_ai_admin_cms_audit.sql` must still be verified/applied sequentially on the target database, and `SUPABASE_SERVICE_ROLE_KEY` must be configured by the project owner. When env vars or tables are absent, features degrade gracefully with honest notices and zero fabricated data.
-**Google Maps Platform Status:** Provisioned and rendering live interactive maps via `@vis.gl/react-google-maps` (`VITE_GOOGLE_MAPS_API_KEY`). Strictly scoped to non-emergency directory discovery and directions (never emergency dispatch/routing).
+**Interactive Maps Status:** Provisioned and rendering live interactive maps via Leaflet + OpenFreeMap (`@maplibre/maplibre-gl-leaflet` + `leaflet.markercluster`) and OpenStreetMap Overpass live nearby discovery with zero paid API keys. Strictly scoped to non-emergency directory discovery and directions (never emergency dispatch/routing).
 
 ---
 
@@ -40,9 +40,9 @@
   - Sorting (`name_asc`, `name_desc`, `distance`, `recently_verified`), pagination (12 per page), client-side query throttle (`200ms` in `src/lib/hospitalService.ts`).
   - Privacy-first ephemeral geolocation: explanation modal before requesting browser location, safe cancel/deny handling, manual search fallback, coordinates never saved to database or `localStorage`.
   - Friendly `schema_pending` notice when the connected Supabase database has not yet applied `0002_phase3_hospitals_emergency.sql`.
-  - List view and interactive Google Maps view (`src/components/hospitals/HospitalMap.tsx`) with Advanced Markers (`mapId="DEMO_MAP_ID"`), `InfoWindow`, `gmp_mcp_codeassist_v1_aistudio` attribution ID, runtime quota-exceeded banner (`src/main.tsx`, `src/context/AppContext.tsx`, `src/components/layout/Layout.tsx`), graceful fallback if unavailable, and non-emergency usage disclaimer.
+  - List view and interactive Leaflet + OpenFreeMap map view (`src/components/hospitals/HospitalMap.tsx`) with MarkerCluster clustering, distinct directory & live OpenStreetMap markers, accessible pin navigation strip, graceful tile warning & retry without hiding facility listings, and non-emergency usage disclaimer.
 - **Hospital Detail Page (`/hospitals/:slug`, `src/pages/HospitalDetailPage.tsx`)**
-  - Displays verified `tel:` links, sanitized `http://`/`https://` website links, services, departments, specializations, external identifiers, data source, verification status/dates, single-pin map, Google Maps directions URL, and honest unavailable states for missing fields.
+  - Displays verified `tel:` links, sanitized `http://`/`https://` website links, services, departments, specializations, external identifiers, data source, verification status/dates, single-pin Leaflet map, OpenStreetMap directions URL, and honest unavailable states for missing fields.
 - **Admin Hospital Management & RFC-4180 CSV Import (`src/components/admin/AdminHospitalsPanel.tsx`, `src/utils/csvImport.ts`)**
   - Integrated into the `hospitals` tab of `/dashboard/admin` (protected by admin RBAC).
   - Add/edit facilities, verify/unverify status updates with audit log entries (`facility_verifications`), safe deactivate/reactivate (no destructive bulk deletes).
@@ -165,8 +165,8 @@
 
 ## Dependencies & Environment Variables (Phase 3)
 
-- **Added package:** `@vis.gl/react-google-maps`
-- **New env var (documented in `.env.example`):** `VITE_GOOGLE_MAPS_API_KEY` (provisioned as an AI Studio Applet Secret; never hardcoded in source code).
+- **Added packages:** `leaflet`, `@types/leaflet`, `maplibre-gl`, `@maplibre/maplibre-gl-leaflet`, `leaflet.markercluster`, `@types/leaflet.markercluster` (removed `@vis.gl/react-google-maps`)
+- **Optional map/Overpass env vars (documented in `.env.example`, zero API keys required):** `VITE_MAP_TILE_PROVIDER`, `VITE_MAP_STYLE_URL`, `VITE_MAP_STYLE_DARK_URL`, `VITE_MAP_RASTER_TILE_URL`, `VITE_OVERPASS_API_URL`.
 - **Phase 7 server-only WebRTC env vars (`.env.example`, never prefixed with `VITE_`):** `STUN_URLS`, `TURN_URLS`, `TURN_SHARED_SECRET`, `TURN_USERNAME`, `TURN_PASSWORD`, `TURN_TTL_SECONDS`.
 - **Existing env vars:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, server-only `SUPABASE_SERVICE_ROLE_KEY`.
 
@@ -176,7 +176,7 @@
 
 | Route | Status | Description |
 | --- | --- | --- |
-| `/hospitals` | Live (Phase 3) | Nepal Hospital Directory with NHFR reference, filters, geolocation modal, list & Google Maps view |
+| `/hospitals` | Live (Phase 3) | Nepal Hospital Directory with NHFR reference, filters, geolocation modal, live Overpass OSM discovery, list & Leaflet OpenFreeMap view |
 | `/hospitals/:slug` | Live (Phase 3) | Individual facility detail view with sanitized links, identifiers, single-pin map, and directions URL |
 | `/emergency` | Enhanced (Phase 3) | Country-scoped verified emergency hotlines (`NP` 9 hotlines verified `2026-12-22`; zero leakage to other countries), optional coordinates copy, personal contact |
 | `/dashboard` | Live / Protected | Patient dashboard now includes prominent Nearby Hospitals link |
@@ -223,7 +223,7 @@
 3. Configure server-only secrets (never exposed with `VITE_`):
    - `SUPABASE_SERVICE_ROLE_KEY` & `AI_CONFIG_ENCRYPTION_KEY` (32+ chars) for encrypted admin AI key storage, OR direct provider env vars (`AI_PROVIDER_DEFAULT`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`).
    - `TURN_URLS` + `TURN_SHARED_SECRET` (or `TURN_USERNAME`/`TURN_PASSWORD`) for WebRTC NAT traversal across strict mobile/hospital networks, followed by two-device call acceptance tests.
-4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GOOGLE_MAPS_API_KEY`, and server secrets in Vercel/Node hosting before running `npm run build` (`dist/`) and `npm start` (`node server.ts`).
+4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and server secrets in Vercel/Node hosting before running `npm run build` (`dist/`) and `npm start` (`node server.ts`).
 
 ---
 
@@ -245,7 +245,7 @@
   - Implemented VAPID-authenticated Web Push subscription persistence (`POST/GET/DELETE /api/push/subscribe` backed by `public.web_push_subscriptions`), browser `pushManager.subscribe` wiring with base64 VAPID conversion, user-triggered **Send Test Push** (`POST /api/push/test`), and scheduled **Cron Worker** (`GET/POST /api/push/cron` protected by timing-safe `CRON_SECRET` comparison).
   - Enforces quiet hours (`Asia/Kathmandu`), `dedupe_key` idempotency, privacy-redacted payloads (`hide_medicine_in_preview`), automatic `404`/`410` endpoint deactivation, retry counters, and honest `delivery_status` updates (`'sent'` only upon confirmed transport response).
 - **Admin Integration & Production Readiness Panel (`src/components/admin/AdminIntegrationsPanel.tsx`, `src/components/admin/AdminAuditSettingsPanel.tsx`)**
-  - Added live non-secret diagnostics UI inside `/dashboard/admin` → **Settings & Audit** showing real-time probe status for Supabase migrations `0001`–`0007`, 5 Storage Buckets, Custom SMTP & Auth Redirect checklist, AI Provider + 32-char encryption readiness, Portal Guide, WebRTC TURN relay, Background Web Push, Google Maps key, SMS boundary (`not_implemented`), plus live **Test Connection** and **Refresh Status** actions.
+  - Added live non-secret diagnostics UI inside `/dashboard/admin` → **Settings & Audit** showing real-time probe status for Supabase migrations, 5 Storage Buckets, Custom SMTP & Auth Redirect checklist, AI Provider + 32-char encryption readiness, Portal Guide, WebRTC TURN relay, Background Web Push, Leaflet/OpenFreeMap/Overpass map status, SMS boundary (`not_implemented`), plus live **Test Connection** and **Refresh Status** actions.
 - **Owner Environment & Documentation (`.env.example`, `CONFIGURATION_GUIDE.md`)**
   - Added `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and `CRON_SECRET` to `.env.example` and updated setup & Vercel deployment documentation.
 

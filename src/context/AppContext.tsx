@@ -74,7 +74,6 @@ interface AppContextValue {
   p6: Phase6Copy;
   p7: Phase7Copy;
   p8: Phase8Copy;
-  gmpQuotaExceeded: boolean;
   toasts: ToastItem[];
   pushToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -98,14 +97,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     readStoredOnboarding()
   );
   const [language, setLanguageState] = useState<LanguageCode>(() => readStoredLanguage());
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  useEffect(() => {
-    const handleQuota = () => setGmpQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
-  }, []);
 
   useEffect(() => {
     writeStoredTheme(theme);
@@ -242,7 +234,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       p6,
       p7,
       p8,
-      gmpQuotaExceeded,
       toasts,
       pushToast,
       dismissToast,
@@ -277,7 +268,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       p6,
       p7,
       p8,
-      gmpQuotaExceeded,
       toasts,
       pushToast,
       dismissToast,

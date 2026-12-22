@@ -10,7 +10,7 @@ SwasthyaSetu is a Nepal-first, globally extensible bilingual (English & Nepali) 
 
 ### Public & Healthcare Discovery
 - **Home & Informational Pages**: Landing page, About, How It Works, Services, FAQ, Help, Contact, Privacy Policy, Terms of Service, Easy Mode, and App Structure overview (`/app-preview`).
-- **Hospital Directory & Map**: Search and filter NHFR-referenced healthcare facilities by type, location, and services, with Google Maps integration, distance sorting, and detail pages (`/hospitals`, `/hospitals/:slug`).
+- **Hospital Directory & Map**: Search and filter NHFR-referenced healthcare facilities by type, location, and services, with Leaflet + OpenFreeMap interactive mapping, temporary browser-location distance sorting, live OpenStreetMap Overpass nearby healthcare discovery, OpenStreetMap directions, and detail pages (`/hospitals`, `/hospitals/:slug`).
 - **Doctor Directory**: Browse verified clinicians and view profiles (`/doctors`, `/doctors/:slug`).
 - **Emergency Information**: Verified Nepal emergency contacts (including **102** ambulance hotline) at `/emergency`.
 - **Portal Guide Chatbot**: Bilingual website navigation and FAQ assistant powered exclusively by the backend `GEMINI_API_KEY`, with deterministic fallback for common navigation/emergency queries and zero exposure of API keys to the browser.
@@ -43,7 +43,7 @@ Protected at `/dashboard/admin` by verified server-side and database `admin` rol
 
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, `@vis.gl/react-google-maps`
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, `leaflet`, `maplibre-gl`, `@maplibre/maplibre-gl-leaflet`, `leaflet.markercluster`
 - **Backend / API**: Express 4 (`server.ts` for local dev & production) and Vercel serverless wrappers under `api/`
 - **Database, Auth & Storage**: Supabase (PostgreSQL with Row Level Security, Supabase Auth with PKCE Google OAuth, private Storage buckets)
 - **AI Provider**: Google Gemini API exclusively via `@google/genai`
@@ -166,7 +166,7 @@ Copy `.env.example` to `.env` for local development and configure secrets in you
 | `VITE_SUPABASE_URL` | Browser (public) | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Browser (public) | Supabase anonymous public key (protected by RLS) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-only** | Never prefix with `VITE_` and never expose to browser code |
-| `VITE_GOOGLE_MAPS_API_KEY` | Browser (public) | Google Maps Platform key (restrict by HTTP referrer & API in Cloud Console) |
+| `VITE_MAP_TILE_PROVIDER`, `VITE_MAP_STYLE_URL`, `VITE_MAP_STYLE_DARK_URL`, `VITE_MAP_RASTER_TILE_URL`, `VITE_OVERPASS_API_URL` | Browser (optional) | Override default OpenFreeMap tile styles, raster tiles, or Overpass API endpoint (zero API keys required) |
 | `STUN_URLS`, `TURN_URLS`, `TURN_SHARED_SECRET`, `TURN_USERNAME`, `TURN_PASSWORD`, `TURN_TTL_SECONDS` | Server-only | WebRTC STUN/TURN configuration for realtime calls |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Server-only | Web Push keys (`npx web-push generate-vapid-keys`) |
 | `CRON_SECRET` | Server-only | Bearer token (16+ chars) authorizing `/api/push/cron` |

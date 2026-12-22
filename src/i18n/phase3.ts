@@ -65,8 +65,37 @@ export interface Phase3Copy {
     statusDisputed: string;
     mapFallbackTitle: string;
     mapFallbackBody: string;
+    mapTileWarning: string;
+    retryMapTiles: string;
     mapNonEmergencyNote: string;
     noCoordsOnMap: string;
+    mapAttributionNote: string;
+    mapPinsListTitle: string;
+    mapFitBoundsButton: string;
+    sourceLabel: string;
+    sourceAll: string;
+    sourceDirectory: string;
+    sourceOsm: string;
+    sourceDirectoryBadge: string;
+    sourceOsmBadge: string;
+    osmDiscoveryTitle: string;
+    osmLoadingLabel: string;
+    osmSearchAgain: string;
+    osmCachedBadge: string;
+    osmDisclaimer: string;
+    osmIncompleteBadge: string;
+    osmCategoryLabel: string;
+    osmCategoryAll: string;
+    osmCategoryHospital: string;
+    osmCategoryClinic: string;
+    osmCategoryDoctor: string;
+    osmCategoryOther: string;
+    osmOpeningHoursLabel: string;
+    osmSpecialityLabel: string;
+    osmViewRecordLink: string;
+    osmDedupeNote: string;
+    osmRetryButton: string;
+    osmFocusOnMap: string;
     openHoursDisclaimer: string;
     previousPage: string;
     nextPage: string;
@@ -96,7 +125,7 @@ export interface Phase3Copy {
     noServices: string;
     noDepartments: string;
     noCoords: string;
-    openInGoogleMaps: string;
+    openDirections: string;
     lastVerifiedLabel: string;
     lastUpdatedLabel: string;
     notVerifiedYet: string;
@@ -238,12 +267,43 @@ export const PHASE3_EN: Phase3Copy = {
     statusRegistered: 'Registered (unverified contact)',
     statusUnverified: 'Unverified',
     statusDisputed: 'Under review',
-    mapFallbackTitle: 'Interactive map unavailable',
+    mapFallbackTitle: 'Interactive map tiles temporarily unavailable',
     mapFallbackBody:
-      'Google Maps could not be initialized in this environment. You can still use the full searchable hospital list and external directions links.',
+      'Map tiles could not be loaded right now. Facility markers, nearby results, searchable hospital listings, and OpenStreetMap directions remain fully usable.',
+    mapTileWarning:
+      'Map background tiles experienced a loading issue. Facility locations and the hospital list are still active.',
+    retryMapTiles: 'Retry Map Tiles',
     mapNonEmergencyNote:
       'Map view is for non-emergency directory discovery and directions only — never for emergency ambulance dispatch. In an emergency, dial 102.',
     noCoordsOnMap: 'No matching facilities have verified map coordinates yet.',
+    mapAttributionNote: 'Map styles by OpenFreeMap · Geographic data © OpenStreetMap contributors.',
+    mapPinsListTitle: 'Mapped facilities (keyboard accessible)',
+    mapFitBoundsButton: 'Fit all pins',
+    sourceLabel: 'Data source',
+    sourceAll: 'All sources (Directory + OSM)',
+    sourceDirectory: 'SwasthyaSetu Directory',
+    sourceOsm: 'OpenStreetMap Live Nearby',
+    sourceDirectoryBadge: 'Directory',
+    sourceOsmBadge: 'OpenStreetMap Live',
+    osmDiscoveryTitle: 'Live OpenStreetMap Nearby Healthcare',
+    osmLoadingLabel: 'Searching nearby OpenStreetMap healthcare locations...',
+    osmSearchAgain: 'Search Again',
+    osmCachedBadge: 'Cached session result',
+    osmDisclaimer:
+      'Community-contributed OpenStreetMap records via Overpass API. Coverage and opening hours may be incomplete — verify details directly with the facility.',
+    osmIncompleteBadge: 'Limited OSM details',
+    osmCategoryLabel: 'OSM facility type',
+    osmCategoryAll: 'All nearby types',
+    osmCategoryHospital: 'Hospitals',
+    osmCategoryClinic: 'Clinics & Health Centres',
+    osmCategoryDoctor: "Doctor's Offices",
+    osmCategoryOther: 'Other Healthcare',
+    osmOpeningHoursLabel: 'Hours:',
+    osmSpecialityLabel: 'Speciality:',
+    osmViewRecordLink: 'View on OpenStreetMap',
+    osmDedupeNote: 'already matched in SwasthyaSetu Directory',
+    osmRetryButton: 'Retry Live Search',
+    osmFocusOnMap: 'Show on Map',
     openHoursDisclaimer:
       'Opening hours and live emergency bed availability are not verified in real time. Call ahead or dial 102 for emergencies.',
     previousPage: 'Previous',
@@ -276,7 +336,7 @@ export const PHASE3_EN: Phase3Copy = {
     noServices: 'No service list published for this facility yet.',
     noDepartments: 'No departments listed yet.',
     noCoords: 'Verified coordinates are not available for this facility.',
-    openInGoogleMaps: 'Open Directions in Google Maps',
+    openDirections: 'Open Directions on OpenStreetMap',
     lastVerifiedLabel: 'Last verified:',
     lastUpdatedLabel: 'Last updated:',
     notVerifiedYet: 'Not independently verified yet',
@@ -425,12 +485,43 @@ export const PHASE3_NE: Phase3Copy = {
     statusRegistered: 'दर्ता (सम्पर्क अप्रमाणित)',
     statusUnverified: 'अप्रमाणित',
     statusDisputed: 'समीक्षामा',
-    mapFallbackTitle: 'अन्तर्क्रियात्मक नक्सा उपलब्ध छैन',
+    mapFallbackTitle: 'अन्तर्क्रियात्मक नक्सा टाइल अस्थायी रूपमा उपलब्ध छैन',
     mapFallbackBody:
-      'यो वातावरणमा Google Maps सुरु हुन सकेन। तपाईं पूर्ण अस्पताल सूची र दिशा-निर्देशन लिङ्क प्रयोग गर्न सक्नुहुन्छ।',
+      'नक्सा टाइल लोड हुन सकेन। संस्थाका पिन, नजिकको खोज नतिजा, अस्पताल सूची र OpenStreetMap दिशा-निर्देशन प्रयोग गर्न सकिन्छ।',
+    mapTileWarning:
+      'नक्सा टाइल लोड हुन समस्या आयो, तर संस्थाका पिन र अस्पताल सूची सक्रिय छन्।',
+    retryMapTiles: 'नक्सा टाइल पुनः प्रयास',
     mapNonEmergencyNote:
       'नक्सा सामान्य अस्पताल खोज र दिशा-निर्देशनका लागि मात्र हो — एम्बुलेन्स डिस्प्याचका लागि होइन। आकस्मिक अवस्थामा १०२ मा फोन गर्नुहोस्।',
     noCoordsOnMap: 'मिल्दा संस्थाहरूमा प्रमाणित नक्सा निर्देशांक उपलब्ध छैन।',
+    mapAttributionNote: 'OpenFreeMap शैली · भौगोलिक डाटा © OpenStreetMap योगदानकर्ताहरू।',
+    mapPinsListTitle: 'नक्सामा देखाइएका संस्थाहरू (किबोर्ड पहुँचयोग्य)',
+    mapFitBoundsButton: 'सबै पिन देखाउनुहोस्',
+    sourceLabel: 'डाटा स्रोत',
+    sourceAll: 'सबै स्रोत (निर्देशिका + OSM)',
+    sourceDirectory: 'स्वास्थ्य सेतु निर्देशिका',
+    sourceOsm: 'OpenStreetMap प्रत्यक्ष नजिक',
+    sourceDirectoryBadge: 'निर्देशिका',
+    sourceOsmBadge: 'OpenStreetMap प्रत्यक्ष',
+    osmDiscoveryTitle: 'प्रत्यक्ष OpenStreetMap नजिकका स्वास्थ्य संस्था',
+    osmLoadingLabel: 'नजिकका OpenStreetMap स्वास्थ्य संस्था खोजिँदैछ...',
+    osmSearchAgain: 'पुनः खोज्नुहोस्',
+    osmCachedBadge: 'सत्र क्यास नतिजा',
+    osmDisclaimer:
+      'Overpass API बाट प्राप्त समुदाय-योगदानित OpenStreetMap विवरण। विवरण वा खुल्ने समय अधुरो हुन सक्छ — संस्थासँग सिधै पुष्टि गर्नुहोस्।',
+    osmIncompleteBadge: 'अधुरो OSM विवरण',
+    osmCategoryLabel: 'OSM संस्थाको प्रकार',
+    osmCategoryAll: 'नजिकका सबै प्रकार',
+    osmCategoryHospital: 'अस्पतालहरू',
+    osmCategoryClinic: 'क्लिनिक र स्वास्थ्य केन्द्र',
+    osmCategoryDoctor: 'डाक्टर क्लिनिक',
+    osmCategoryOther: 'अन्य स्वास्थ्य संस्था',
+    osmOpeningHoursLabel: 'खुल्ने समय:',
+    osmSpecialityLabel: 'विशेषज्ञता:',
+    osmViewRecordLink: 'OpenStreetMap मा हेर्नुहोस्',
+    osmDedupeNote: 'स्वास्थ्य सेतु निर्देशिकामा पहिले नै मिलेको',
+    osmRetryButton: 'प्रत्यक्ष खोज पुनः प्रयास',
+    osmFocusOnMap: 'नक्सामा हेर्नुहोस्',
     openHoursDisclaimer:
       'खुल्ने समय र तत्काल बेड उपलब्धता प्रत्यक्ष प्रमाणित हुँदैन। आकस्मिक अवस्थामा पहिले फोन गर्नुहोस् वा १०२ मा डायल गर्नुहोस्।',
     previousPage: 'अघिल्लो',
@@ -462,7 +553,7 @@ export const PHASE3_NE: Phase3Copy = {
     noServices: 'यस संस्थाको सेवा सूची अहिले प्रकाशित छैन।',
     noDepartments: 'कुनै विभाग सूचीबद्ध छैन।',
     noCoords: 'प्रमाणित निर्देशांक उपलब्ध छैन।',
-    openInGoogleMaps: 'Google Maps मा दिशा हेर्नुहोस्',
+    openDirections: 'OpenStreetMap मा दिशा हेर्नुहोस्',
     lastVerifiedLabel: 'पछिल्लो प्रमाणीकरण:',
     lastUpdatedLabel: 'पछिल्लो अद्यावधिक:',
     notVerifiedYet: 'स्वतन्त्र रूपमा प्रमाणित हुन बाँकी',

@@ -156,7 +156,6 @@ export async function buildAdminIntegrationsStatus(
   const turnEnv = getTurnEnvConfig();
   const vapid = getVapidEnvConfig();
   const cronSecret = getCronSecret();
-  const hasMapsKeyInServerEnv = Boolean((process.env.VITE_GOOGLE_MAPS_API_KEY || '').trim());
   const runtimeHost: 'vercel' | 'node_server' = process.env.VERCEL ? 'vercel' : 'node_server';
   const appUrlConfigured = Boolean(
     (process.env.APP_URL || '').trim() && !(process.env.APP_URL || '').includes('MY_APP_URL')
@@ -291,18 +290,17 @@ export async function buildAdminIntegrationsStatus(
       ownerAction: 'Generate VAPID key pair and add VAPID_* + CRON_SECRET to server environment.',
     },
     {
-      id: 'google_maps',
+      id: 'maps_service',
       category: 'Maps & Location',
-      name: 'Google Maps JavaScript API',
-      status: hasMapsKeyInServerEnv ? 'configured' : 'partial',
+      name: 'Interactive Maps (Leaflet + OpenFreeMap + Overpass OSM)',
+      status: 'configured',
       requiredForProduction: false,
-      summary: hasMapsKeyInServerEnv
-        ? 'VITE_GOOGLE_MAPS_API_KEY detected; verify HTTP referrer restrictions in Cloud Console.'
-        : 'Optional interactive map pin layer; hospital directory falls back cleanly to list + external Google Maps links.',
+      summary:
+        'Leaflet interactive mapping with OpenFreeMap vector tiles, OpenStreetMap Overpass nearby discovery, and OpenStreetMap directions requires zero paid API keys.',
       details:
-        'Client variable VITE_GOOGLE_MAPS_API_KEY must be restricted to your domain referrers and Maps JavaScript API only.',
-      missingVars: hasMapsKeyInServerEnv ? [] : ['VITE_GOOGLE_MAPS_API_KEY'],
-      ownerAction: 'Set VITE_GOOGLE_MAPS_API_KEY in hosting env vars and restrict referrers before build.',
+        'Tile provider, style JSON URLs, optional raster tile endpoint, and Overpass API URL can be overridden via optional VITE_MAP_* / VITE_OVERPASS_API_URL environment variables.',
+      missingVars: [],
+      ownerAction: 'No API key required. Optionally customize VITE_MAP_* variables if using a private tile or Overpass server.',
     },
     {
       id: 'sms_gateway',

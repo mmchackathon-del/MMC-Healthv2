@@ -42,7 +42,7 @@ export function formatDistanceKm(km: number): string {
 }
 
 /**
- * Builds a safe external Google Maps directions URL using coordinates or address text.
+ * Builds a safe external OpenStreetMap directions or search URL using coordinates or address text.
  * Used strictly for non-emergency facility directions.
  */
 export function buildDirectionsUrl(params: {
@@ -52,13 +52,21 @@ export function buildDirectionsUrl(params: {
   address?: string | null;
   municipality?: string | null;
   countryCode?: string;
+  origin?: GeoCoordinates | null;
 }): string {
   if (isValidCoordinate(params.latitude, params.longitude)) {
-    const dest = `${params.latitude},${params.longitude}`;
-    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+    const destLat = Number(params.latitude).toFixed(6);
+    const destLng = Number(params.longitude).toFixed(6);
+    if (params.origin && isValidCoordinate(params.origin.lat, params.origin.lng)) {
+      const fromLat = Number(params.origin.lat).toFixed(6);
+      const fromLng = Number(params.origin.lng).toFixed(6);
+      return `https://www.openstreetmap.org/directions?route=${encodeURIComponent(`${fromLat},${fromLng};${destLat},${destLng}`)}`;
+    }
+    return `https://www.openstreetmap.org/directions?to=${encodeURIComponent(`${destLat},${destLng}`)}`;
   }
   const query = [params.name, params.address, params.municipality, params.countryCode]
     .filter(Boolean)
     .join(', ');
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
 }
+

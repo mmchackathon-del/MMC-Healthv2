@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -16,7 +16,8 @@ import { buildDirectionsUrl, isValidCoordinate } from '../utils/geo';
 import { AppLink } from '../components/ui/Button';
 import { LoadingState } from '../components/ui/Feedback';
 import { SupabaseNotice } from '../components/shared/SupabaseNotice';
-import { HospitalMap } from '../components/hospitals/HospitalMap';
+import { MapErrorBoundary } from '../components/hospitals/MapErrorBoundary';
+const HospitalMap = lazy(() => import('../components/hospitals/HospitalMap'));
 
 export function HospitalDetailPage({ slug }: { slug: string }) {
   const { p3, language } = useApp();
@@ -214,13 +215,16 @@ export function HospitalDetailPage({ slug }: { slug: string }) {
           <section className="rounded-xl border border-border bg-surface p-5">
             <h2 className="mb-3 text-lg font-semibold text-ink">{p3.detail.locationHeading}</h2>
             {hasCoords ? (
-              <HospitalMap
-                facilities={[facility]}
-                heightClass="h-[300px]"
-                defaultZoom={15}
-                region={facility.country_code}
-                selectedId={facility.id}
-              />
+              <MapErrorBoundary title={p3.directory.mapFallbackTitle} body={p3.directory.mapFallbackBody}>
+                <Suspense fallback={<LoadingState label="Loading map..." />}>
+                  <HospitalMap
+                    facilities={[facility]}
+                    heightClass="h-[300px]"
+                    defaultZoom={15}
+                    selectedId={facility.id}
+                  />
+                </Suspense>
+              </MapErrorBoundary>
             ) : (
               <p className="rounded-lg border border-border bg-canvas p-4 text-sm text-ink-muted">
                 {p3.detail.noCoords}
@@ -232,7 +236,7 @@ export function HospitalDetailPage({ slug }: { slug: string }) {
               rel="noopener noreferrer"
               className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-on-brand hover:bg-brand-hover cc-transition"
             >
-              <span>{p3.detail.openInGoogleMaps}</span>
+              <span>{p3.detail.openDirections}</span>
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
           </section>

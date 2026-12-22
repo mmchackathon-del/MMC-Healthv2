@@ -74,10 +74,6 @@ export function AdminIntegrationsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
 
-  const hasClientMapsKey = Boolean(
-    ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_MAPS_API_KEY ?? '').trim()
-  );
-
   const loadStatus = async () => {
     setLoading(true);
     setError(null);
@@ -168,17 +164,7 @@ export function AdminIntegrationsPanel() {
           </div>
 
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-            {report.items.map((rawItem) => {
-              const item =
-                rawItem.id === 'google_maps' && hasClientMapsKey && rawItem.status !== 'configured'
-                  ? {
-                      ...rawItem,
-                      status: 'configured' as const,
-                      summary: 'Client bundle includes VITE_GOOGLE_MAPS_API_KEY.',
-                      missingVars: [],
-                    }
-                  : rawItem;
-
+            {report.items.map((item) => {
               const badge = getStatusPresentation(item.status, t.statusLabels);
               const StatusIcon = badge.Icon;
 
