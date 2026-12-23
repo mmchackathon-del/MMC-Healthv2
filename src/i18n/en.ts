@@ -837,7 +837,7 @@ export const en: TranslationDictionary = {
   },
   footer: {
     description:
-      'A Nepal-first, globally extensible healthcare platform built transparently across eight phases.',
+      'A Nepal-first, globally extensible healthcare coordination platform connecting patients, verified doctors, and hospitals.',
     platformHeading: 'Platform',
     servicesHeading: 'Healthcare Services',
     supportHeading: 'Support',
@@ -847,6 +847,6 @@ export const en: TranslationDictionary = {
     emergencyInfo: 'Emergency Information',
     socialNote: 'Official social channels will be linked once verified and configured.',
     copyright: '© 2026 SwasthyaSetu. All rights reserved.',
-    phaseNote: 'Phase 8 of 8 · AI, Administration & Security',
+    phaseNote: 'Bilingual Healthcare Platform · English / Nepali',
   },
 };

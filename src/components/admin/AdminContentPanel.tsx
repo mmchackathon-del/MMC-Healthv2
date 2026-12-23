@@ -324,7 +324,7 @@ export function AdminContentPanel() {
                 <option value="appointments">Appointments</option>
                 <option value="privacy">Privacy</option>
                 <option value="emergency">Emergency</option>
-                <option value="roadmap">Roadmap</option>
+                <option value="roadmap">Platform Access</option>
               </select>
               <input
                 type="text"

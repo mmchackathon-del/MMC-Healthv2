@@ -598,7 +598,7 @@ export function DoctorsPage() {
                           {methods.includes('remote') ? (
                             <span className="inline-flex items-center gap-1">
                               <Video className="h-3.5 w-3.5 text-teal" aria-hidden="true" />
-                              <span>Remote (Phase 7 video)</span>
+                              <span>Remote (Video / Audio)</span>
                             </span>
                           ) : null}
                         </p>

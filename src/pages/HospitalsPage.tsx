@@ -637,8 +637,8 @@ export function HospitalsPage() {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
           <span>
             {language === 'ne'
-              ? 'जडान गरिएको Supabase डाटाबेसमा चरण ३ अस्पताल निर्देशिका तालिकाहरू अझै सेटअप भएका छैनन्। अधिकृत सुविधाहरू प्रकाशित गर्न प्रशासन कन्सोल प्रयोग गर्नुहोस्।'
-              : 'The Phase 3 hospital directory tables are not initialized on the connected database yet. Once migration 0002_phase3_hospitals_emergency.sql is applied, verified registry records will appear here.'}
+              ? 'जडान गरिएको Supabase डाटाबेसमा अस्पताल निर्देशिका तालिकाहरू अझै सेटअप भएका छैनन्। अधिकृत सुविधाहरू प्रकाशित गर्न प्रशासन कन्सोल प्रयोग गर्नुहोस्।'
+              : 'The hospital directory tables are not initialized on the connected database yet. Once database setup (supabase/setup_complete.sql) is applied, verified registry records will appear here.'}
           </span>
         </div>
       ) : null}
