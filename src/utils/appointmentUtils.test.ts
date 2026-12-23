@@ -13,8 +13,10 @@ import {
 import {
   attachDoctorDistances,
   canTransitionAppointmentStatus,
+  extractBookedAppointmentFromRpc,
   filterDoctors,
   getDoctorFacetOptions,
+  getSafeDoctorRouteSlug,
   isVerifiedBookableDoctor,
   MAX_CREDENTIAL_BYTES,
   slugifyDoctorName,
@@ -289,5 +291,30 @@ test('attachDoctorDistances and sortDoctors rank verified doctors by linked faci
 
   const within15 = filterDoctors(sorted, { maxDistanceKm: 15 });
   assert.deepEqual(within15.map((d) => d.user_id), ['doc-ktm']);
+});
+
+test('getSafeDoctorRouteSlug and extractBookedAppointmentFromRpc prevent broken booking routes and redirects', () => {
+  assert.equal(
+    slugifyDoctorName('डा. राम शर्मा', 'a1b2c3d4-0000'),
+    'doctor-a1b2c3'
+  );
+  assert.equal(
+    getSafeDoctorRouteSlug({ slug: 'Dr-Sharma-A1B2C3', user_id: '550e8400-e29b-41d4-a716-446655440000' }),
+    'dr-sharma-a1b2c3'
+  );
+  assert.equal(
+    getSafeDoctorRouteSlug({ slug: '-a1b2c3', user_id: '550e8400-e29b-41d4-a716-446655440000' }),
+    '550e8400-e29b-41d4-a716-446655440000'
+  );
+  assert.equal(
+    getSafeDoctorRouteSlug({ slug: null, user_id: '550e8400-e29b-41d4-a716-446655440000' }),
+    '550e8400-e29b-41d4-a716-446655440000'
+  );
+
+  assert.equal(extractBookedAppointmentFromRpc({ id: 'appt-123' })?.id, 'appt-123');
+  assert.equal(extractBookedAppointmentFromRpc([{ id: 'appt-456' }])?.id, 'appt-456');
+  assert.equal(extractBookedAppointmentFromRpc({}), null);
+  assert.equal(extractBookedAppointmentFromRpc({ id: 'undefined' }), null);
+  assert.equal(extractBookedAppointmentFromRpc(null), null);
 });
 

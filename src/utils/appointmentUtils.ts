@@ -1,4 +1,5 @@
 import type {
+  AppointmentRecord,
   AppointmentStatus,
   AvailabilityEntryType,
   ConsultationMethod,
@@ -224,6 +225,31 @@ export function slugifyDoctorName(name: string, userIdSuffix?: string): string {
     .slice(0, 60);
   const suffix = userIdSuffix ? userIdSuffix.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) : '';
   return suffix ? `${base || 'doctor'}-${suffix}` : base || 'doctor';
+}
+
+export function getSafeDoctorRouteSlug(
+  doctor: Pick<DoctorProfileRecord, 'slug' | 'user_id'>
+): string {
+  const rawSlug = (doctor.slug ?? '').trim().toLowerCase();
+  if (
+    rawSlug &&
+    rawSlug !== '.' &&
+    rawSlug !== '..' &&
+    /^[a-z0-9][a-z0-9._-]{0,120}$/.test(rawSlug)
+  ) {
+    return rawSlug;
+  }
+  return doctor.user_id;
+}
+
+export function extractBookedAppointmentFromRpc(data: unknown): AppointmentRecord | null {
+  const candidate = Array.isArray(data) ? data[0] : data;
+  if (!candidate || typeof candidate !== 'object') return null;
+  const record = candidate as Partial<AppointmentRecord>;
+  if (typeof record.id !== 'string') return null;
+  const cleanId = record.id.trim();
+  if (!cleanId || cleanId === 'undefined' || cleanId === 'null') return null;
+  return candidate as AppointmentRecord;
 }
 
 export function validateAvailabilityInput(input: {

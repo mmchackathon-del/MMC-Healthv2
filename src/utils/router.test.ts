@@ -76,16 +76,22 @@ test('getHospitalSlugFromPath extracts valid slugs and rejects invalid paths', (
   assert.equal(getHospitalSlugFromPath('/doctors/dr-sharma'), null);
 });
 
-test('getDoctorSlugFromPath and getAppointmentIdFromPath handle nested Phase 4 routes', () => {
+test('getDoctorSlugFromPath and getAppointmentIdFromPath handle nested Phase 4 routes and legacy slugs', () => {
   assert.equal(getDoctorSlugFromPath('/doctors/dr-sharma-ab12cd'), 'dr-sharma-ab12cd');
   assert.equal(getDoctorSlugFromPath('/Doctors/Dr-Test/?slot=1'), 'dr-test');
+  assert.equal(getDoctorSlugFromPath('/doctors/-a1b2c3'), '-a1b2c3');
+  assert.equal(getDoctorSlugFromPath('/doctors/dr.ram.sharma-123456'), 'dr.ram.sharma-123456');
+  assert.equal(getDoctorSlugFromPath('/doctors/dr%2Dtest-1234'), 'dr-test-1234');
   assert.equal(getDoctorSlugFromPath('/doctors'), null);
+  assert.equal(getDoctorSlugFromPath('/doctors/..'), null);
   assert.equal(getDoctorSlugFromPath('/doctors/a/b'), null);
 
   assert.equal(
     getAppointmentIdFromPath('/appointments/550e8400-e29b-41d4-a716-446655440000'),
     '550e8400-e29b-41d4-a716-446655440000'
   );
+  assert.equal(getAppointmentIdFromPath('/appointments/undefined'), null);
+  assert.equal(getAppointmentIdFromPath('/appointments/null'), null);
   assert.equal(getAppointmentIdFromPath('/appointments'), null);
   assert.equal(getAppointmentIdFromPath('/appointments/a/b'), null);
   assert.equal(matchRoute('/messages'), '/messages');

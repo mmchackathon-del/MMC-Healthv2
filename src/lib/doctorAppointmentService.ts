@@ -16,6 +16,7 @@ import type {
   UserNotificationRecord,
 } from '../types/database';
 import {
+  extractBookedAppointmentFromRpc,
   MAX_APPOINTMENT_DOC_BYTES,
   MAX_CREDENTIAL_BYTES,
   slugifyDoctorName,
@@ -24,13 +25,13 @@ import {
 import { sanitizeSingleLine } from '../utils/validation';
 
 const NOT_CONFIGURED_MSG =
-  'Supabase database is not configured yet. Connect VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY and run migration 0003_phase4_doctors_appointments.sql.';
+  'Supabase database is not configured yet. Connect VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY and run migrations 0003 and 0013.';
 
 const SCHEMA_PENDING_MSG =
-  'Database migration 0003_phase4_doctors_appointments.sql has not been applied to the connected Supabase project yet.';
+  'Appointment booking schema or RPC cache is missing in Supabase (HTTP 404 / schema cache). Please apply migrations 0003_phase4_doctors_appointments.sql and 0013_fix_appointment_booking_404.sql in Supabase SQL Editor.';
 
 function isMissingTableOrColumnError(
-  error: { code?: string; message?: string } | null | undefined
+  error: { code?: string; message?: string; status?: number } | null | undefined
 ): boolean {
   if (!error) return false;
   if (
@@ -38,12 +39,18 @@ function isMissingTableOrColumnError(
     error.code === 'PGRST202' ||
     error.code === '42P01' ||
     error.code === '42703' ||
-    error.code === '42883'
+    error.code === '42883' ||
+    error.status === 404
   ) {
     return true;
   }
   const msg = (error.message ?? '').toLowerCase();
-  return msg.includes('schema cache') || msg.includes('does not exist');
+  return (
+    msg.includes('schema cache') ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the function') ||
+    msg.includes('404')
+  );
 }
 
 function handleError<T>(error: { code?: string; message?: string }, fallback: T): ServiceResult<T> {
@@ -84,16 +91,48 @@ export async function fetchDoctorBySlugOrId(
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, code: 'not_configured', error: NOT_CONFIGURED_MSG, data: null };
   }
-  const clean = slugOrId.trim();
+  let clean = slugOrId.trim();
+  try {
+    clean = decodeURIComponent(clean).trim();
+  } catch {
+    return { ok: true, data: null };
+  }
   if (!clean) return { ok: true, data: null };
+
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean);
+  if (isUuid) {
+    const { data, error } = await supabase
+      .from('doctor_profiles')
+      .select('*')
+      .eq('user_id', clean)
+      .maybeSingle();
+    if (error) return handlePublicReadError(error, null);
+    return { ok: true, data: (data as DoctorProfileRecord | null) ?? null };
+  }
+
   const { data, error } = await supabase
     .from('doctor_profiles')
     .select('*')
-    .eq(isUuid ? 'user_id' : 'slug', clean)
+    .eq('slug', clean)
     .maybeSingle();
   if (error) return handlePublicReadError(error, null);
-  return { ok: true, data: (data as DoctorProfileRecord | null) ?? null };
+  if (data) {
+    return { ok: true, data: data as DoctorProfileRecord };
+  }
+
+  // Fallback for legacy mixed-case slugs when router normalizes URLs to lowercase
+  if (/^[a-z0-9.-]+$/i.test(clean)) {
+    const { data: ilikeData, error: ilikeErr } = await supabase
+      .from('doctor_profiles')
+      .select('*')
+      .ilike('slug', clean)
+      .limit(1)
+      .maybeSingle();
+    if (ilikeErr) return handlePublicReadError(ilikeErr, null);
+    return { ok: true, data: (ilikeData as DoctorProfileRecord | null) ?? null };
+  }
+
+  return { ok: true, data: null };
 }
 
 export async function fetchDoctorAvailability(
@@ -388,7 +427,16 @@ export async function bookAppointment(params: {
     p_patient_questions: params.patientQuestions ? sanitizeSingleLine(params.patientQuestions) : null,
   });
   if (error) return handleError(error, null);
-  return { ok: true, data: (data as AppointmentRecord) ?? null };
+  const appointment = extractBookedAppointmentFromRpc(data);
+  if (!appointment) {
+    return {
+      ok: false,
+      code: 'network',
+      error: 'Appointment booking could not be confirmed because no appointment ID was returned.',
+      data: null,
+    };
+  }
+  return { ok: true, data: appointment };
 }
 
 export async function fetchMyAppointments(): Promise<ServiceResult<AppointmentRecord[]>> {

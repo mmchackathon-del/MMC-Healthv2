@@ -25,6 +25,7 @@ import {
   attachDoctorDistances,
   filterDoctors,
   getDoctorFacetOptions,
+  getSafeDoctorRouteSlug,
   sortDoctors,
   type DoctorSortOption,
 } from '../utils/appointmentUtils';
@@ -530,7 +531,7 @@ export function DoctorsPage() {
             </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((doc) => {
-                const slug = doc.slug || doc.user_id;
+                const slug = getSafeDoctorRouteSlug(doc);
                 const photoUrl = sanitizeExternalUrl(doc.photo_url);
                 const methods = doc.consultation_methods ?? ['in_person'];
                 const locationText = [doc.municipality, doc.district, doc.province]

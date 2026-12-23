@@ -97,22 +97,42 @@ export function matchRoute(pathname: string): RoutePath | null {
   return null;
 }
 
+function extractSingleSegment(normalizedPath: string, prefix: string): string | null {
+  if (!normalizedPath.startsWith(prefix)) return null;
+  const raw = normalizedPath.slice(prefix.length);
+  if (!raw || raw.includes('/')) return null;
+  try {
+    const decoded = decodeURIComponent(raw).trim().toLowerCase();
+    if (!decoded || decoded === '.' || decoded === '..' || decoded.includes('/') || decoded.includes('\\')) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
 export function getHospitalSlugFromPath(pathname: string): string | null {
   const normalized = normalizePath(pathname);
-  const match = normalized.match(/^\/hospitals\/([a-z0-9][a-z0-9-_]{0,120})$/);
-  return match ? match[1] : null;
+  const seg = extractSingleSegment(normalized, '/hospitals/');
+  if (!seg || !/^[a-z0-9][a-z0-9-_]{0,120}$/.test(seg)) return null;
+  return seg;
 }
 
 export function getDoctorSlugFromPath(pathname: string): string | null {
   const normalized = normalizePath(pathname);
-  const match = normalized.match(/^\/doctors\/([a-z0-9][a-z0-9-_]{0,120})$/);
-  return match ? match[1] : null;
+  const seg = extractSingleSegment(normalized, '/doctors/');
+  if (!seg || !/^[a-z0-9._-]{1,160}$/.test(seg)) return null;
+  return seg;
 }
 
 export function getAppointmentIdFromPath(pathname: string): string | null {
   const normalized = normalizePath(pathname);
-  const match = normalized.match(/^\/appointments\/([a-z0-9][a-z0-9-_]{0,80})$/);
-  return match ? match[1] : null;
+  const seg = extractSingleSegment(normalized, '/appointments/');
+  if (!seg || seg === 'undefined' || seg === 'null' || !/^[a-z0-9][a-z0-9-_]{0,80}$/.test(seg)) {
+    return null;
+  }
+  return seg;
 }
 
 export function isActivePath(currentPath: string, targetPath: RoutePath): boolean {

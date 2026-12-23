@@ -56,14 +56,22 @@ export function DoctorDetailPage({ slug }: { slug: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoadError('');
+    setBookingError('');
     fetchDoctorBySlugOrId(slug)
       .then(async (res) => {
         if (!active) return;
-        if (!res.ok || !res.data) {
+        if (!res.ok) {
+          setDoctor(null);
+          setLoadError(res.error ?? 'Unable to load doctor profile.');
+          return;
+        }
+        if (!res.data) {
           setDoctor(null);
           return;
         }
@@ -114,7 +122,7 @@ export function DoctorDetailPage({ slug }: { slug: string }) {
     });
     setSubmitting(false);
     setConfirmOpen(false);
-    if (!res.ok || !res.data) {
+    if (!res.ok || !res.data?.id) {
       setBookingError(res.error ?? 'Unable to complete booking.');
       return;
     }
@@ -142,8 +150,12 @@ export function DoctorDetailPage({ slug }: { slug: string }) {
           <span>{p4.profile.backToDirectory}</span>
         </AppLink>
         <div className="mt-6 rounded-xl border border-border bg-surface p-8">
-          <h1 className="font-display text-2xl font-bold text-ink">{p4.profile.notFoundTitle}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink-muted">{p4.profile.notFoundBody}</p>
+          <h1 className="font-display text-2xl font-bold text-ink">
+            {loadError ? 'Unable to load doctor profile' : p4.profile.notFoundTitle}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            {loadError || p4.profile.notFoundBody}
+          </p>
           <div className="mt-5">
             <SupabaseNotice compact />
           </div>
