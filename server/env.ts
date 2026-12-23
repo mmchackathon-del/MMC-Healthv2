@@ -106,8 +106,8 @@ export function getTurnEnvConfig(env: Record<string, string | undefined> = proce
   };
 }
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
-export const APPROVED_FREE_TIER_GEMINI_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'] as const;
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const APPROVED_FREE_TIER_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-helium'] as const;
 export type ApprovedGeminiModel = (typeof APPROVED_FREE_TIER_GEMINI_MODELS)[number];
 
 export interface GeminiServerEnv {

@@ -426,9 +426,10 @@ export function buildPortalGuideKnowledgeContext(
   ].join('\n');
 
   const faqText = faqItems
-    .slice(0, 20)
+    .slice(0, 25)
+    .filter((item) => !item.question.toLowerCase().includes('phase') && !item.answer.toLowerCase().includes('phase'))
     .map((item) => `Q: ${item.question}\nA: ${item.answer}`)
     .join('\n\n');
 
-  return `Language priority: ${language === 'ne' ? 'Nepali (नेपाली)' : 'English'}\n\nPLATFORM PAGES & FEATURES:\n${routeOverview}\n\nOFFICIAL FAQ KNOWLEDGE:\n${faqText}`;
+  return `Language priority: ${language === 'ne' ? 'Nepali (नेपाली)' : 'English'}\n\nPLATFORM OVERVIEW:\nSwasthyaSetu is one unified, fully functioning healthcare platform in Nepal designed to connect patients, doctors, hospitals, and families with transparent healthcare coordination, hospital and doctor search, appointment booking, secure medical records, prescriptions, maternal care, messaging, and emergency services.\n\nPLATFORM PAGES & FEATURES:\n${routeOverview}\n\nOFFICIAL FAQ KNOWLEDGE:\n${faqText}`;
 }
