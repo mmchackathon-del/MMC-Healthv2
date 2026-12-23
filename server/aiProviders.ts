@@ -220,8 +220,8 @@ export async function runPortalGuideQuery(params: {
     };
   }
 
-  // Portal Guide is a lightweight, zero-network, deterministic rule-based knowledge and FAQ assistant.
-  // It returns immediately without external network requests or waiting for Gemini.
+  // 3. Use Gemini AI conversational assistant when configured, with 10s timeout and robust local fallback
+  const gemini = getGeminiServerEnv();
   const localRef = resolvePortalGuideQuery({
     query: params.query,
     language: params.language,
@@ -229,15 +229,77 @@ export async function runPortalGuideQuery(params: {
     currentPath: params.currentPath,
   });
 
-  return {
-    ok: true,
-    statusCode: 200,
-    title: localRef.title,
-    answer: localRef.answer,
-    matchedFrom: localRef.matchedFrom === 'emergency_guard' ? 'emergency_guard' : localRef.matchedFrom === 'medical_boundary' ? 'medical_boundary' : 'gemini_guide',
-    links: localRef.links,
-    model: 'deterministic-guide',
-  };
+  if (!gemini.configured) {
+    return {
+      ok: true,
+      statusCode: 200,
+      title: localRef.title,
+      answer: localRef.answer,
+      matchedFrom: localRef.matchedFrom === 'emergency_guard' ? 'emergency_guard' : localRef.matchedFrom === 'medical_boundary' ? 'medical_boundary' : 'gemini_guide',
+      links: localRef.links,
+      model: 'deterministic-guide',
+    };
+  }
+
+  const knowledgeContext = buildPortalGuideKnowledgeContext(faqItems, params.language);
+  const recentHistory = params.history.slice(-4).map((m) =>
+    m.role === 'user'
+      ? { type: 'user_input' as const, content: [{ type: 'text' as const, text: m.content.slice(0, 400) }] }
+      : { type: 'model_output' as const, content: [{ type: 'text' as const, text: m.content.slice(0, 500) }] }
+  );
+
+  const userPrompt = `Current page path: ${params.currentPath || '/'}\n\n${knowledgeContext}\n\nUser question: ${params.query}`;
+
+  try {
+    const ai = createGeminiClient(gemini.apiKey);
+    const interaction = await withTimeout(
+      ai.interactions.create({
+        model: gemini.model,
+        system_instruction: PORTAL_GUIDE_SYSTEM_PROMPT,
+        input: [
+          ...recentHistory,
+          { type: 'user_input', content: [{ type: 'text', text: userPrompt }] },
+        ],
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        store: false,
+      }),
+      10_000
+    );
+
+    const text = interaction.output_text?.trim();
+    if (!text) {
+      throw new Error('Empty response from Gemini.');
+    }
+
+    const links = findPortalGuideSuggestedLinks({
+      query: params.query,
+      language: params.language,
+      faqItems,
+      currentPath: params.currentPath,
+    });
+
+    return {
+      ok: true,
+      statusCode: 200,
+      title: isNe ? 'पोर्टल गाइड (Gemini)' : 'Portal Guide (Gemini)',
+      answer: sanitizeApiKeyFromText(text, gemini.apiKey),
+      matchedFrom: 'gemini_guide',
+      links,
+      model: gemini.model,
+    };
+  } catch (_err) {
+    return {
+      ok: true,
+      statusCode: 200,
+      title: localRef.title,
+      answer: localRef.answer,
+      matchedFrom: localRef.matchedFrom === 'emergency_guard' ? 'emergency_guard' : localRef.matchedFrom === 'medical_boundary' ? 'medical_boundary' : 'gemini_guide',
+      links: localRef.links,
+      model: 'deterministic-fallback',
+    };
+  }
 }
 
 // =========================================================================
